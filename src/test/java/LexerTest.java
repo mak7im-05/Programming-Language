@@ -1,6 +1,6 @@
-import com.maxim.Lexer.Lexer;
-import com.maxim.Lexer.Token;
-import com.maxim.Lexer.TokenType;
+import com.maxim.lexer.Lexer;
+import com.maxim.lexer.Token;
+import com.maxim.lexer.TokenType;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 
@@ -19,7 +19,7 @@ class LexerTest {
         assertEquals(TokenType.SLASH, tokens.get(3).tokenType());
         assertEquals(TokenType.PERCENT, tokens.get(4).tokenType());
         assertEquals(TokenType.EQUAL_EQUAL, tokens.get(5).tokenType());
-        assertEquals(TokenType.BANG_EQUAL, tokens.get(6).tokenType());
+        assertEquals(TokenType.NOT_EQUAL, tokens.get(6).tokenType());
         assertEquals(TokenType.LESS, tokens.get(7).tokenType());
         assertEquals(TokenType.GREATER, tokens.get(8).tokenType());
         assertEquals(TokenType.LESS_EQUAL, tokens.get(9).tokenType());
@@ -114,5 +114,16 @@ class LexerTest {
             assertEquals(exp.line(), actual.line(), "Line не совпадает на позиции " + i);
             assertEquals(exp.column(), actual.column(), "Column не совпадает на позиции " + i);
         }
+    }
+
+    @Test
+    void testStringToken() {
+        Lexer lexer = new Lexer("\"Hello, world!\"");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(2, tokens.size());
+        assertEquals(TokenType.STRING, tokens.get(0).tokenType());
+        assertEquals("Hello, world!", tokens.get(0).literal());
+        assertEquals(TokenType.EOF, tokens.get(1).tokenType());
     }
 }

@@ -1,4 +1,4 @@
-package com.maxim.Lexer;
+package com.maxim.lexer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +53,10 @@ public class Lexer {
                 column = 1;
                 break;
 
+            case '"':
+                parseString();
+                break;
+
             case '(':
                 addToken(TokenType.LPAREN);
                 break;
@@ -89,7 +93,7 @@ public class Lexer {
                 break;
 
             case '!':
-                addToken(match('=') ? TokenType.BANG_EQUAL : TokenType.BANG);
+                addToken(match('=') ? TokenType.NOT_EQUAL : TokenType.NOT);
                 break;
 
             case '<':
@@ -130,6 +134,23 @@ public class Lexer {
                 }
                 break;
         }
+    }
+
+    private void parseString() {
+        while (!isAtEnd() && peek() != '"') {
+            if (peek() == '\n') {
+                error("Unterminated string literal on the same line");
+            }
+            advance();
+        }
+
+        if (isAtEnd()) {
+            error("Unterminated string literal");
+        }
+
+        advance();
+        String value = source.substring(start + 1, current - 1);
+        addToken(TokenType.STRING, value);
     }
 
     private void number() {

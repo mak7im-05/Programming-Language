@@ -1,4 +1,4 @@
-package com.maxim.Lexer;
+package com.maxim.lexer;
 
 public enum TokenType {
     // идентификаторы и литералы
@@ -6,12 +6,12 @@ public enum TokenType {
 
     // ключевые слова
     INT, STRING, BOOL, TRUE, FALSE,
-    FUNC, IF, ELSE, RETURN,
+    IF, ELSE, RETURN,
 
     // операторы
     PLUS, MINUS, STAR, SLASH, PERCENT,
     EQUAL, EQUAL_EQUAL,
-    BANG, BANG_EQUAL,
+    NOT, NOT_EQUAL,
     LESS, LESS_EQUAL,
     GREATER, GREATER_EQUAL,
     AND_AND, OR_OR,

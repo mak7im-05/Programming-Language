@@ -147,8 +147,11 @@ public class Lexer {
         }
 
         advance();
-        String value = source.substring(start + 1, current - 1);
-        addToken(TokenType.STRING, value);
+        start++;
+        current--;
+        addToken(TokenType.STRING);
+        start--;
+        current++;
     }
 
     private void number() {

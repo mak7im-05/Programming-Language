@@ -1,9 +1,9 @@
 package com.maxim.parser;
 
+import com.maxim.exception.ParserException;
 import com.maxim.lexer.Token;
 import com.maxim.lexer.TokenType;
 import com.maxim.parser.ast.*;
-import com.maxim.parser.exception.ParseException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +36,7 @@ public class Parser {
                 }
             }
             return parseStatement();
-        } catch (ParseException e) {
+        } catch (ParserException e) {
             synchronize();
             return null;
         }
@@ -52,7 +52,7 @@ public class Parser {
             do {
                 Token paramType = consume(new TokenType[]{TokenType.INT, TokenType.STRING, TokenType.BOOL}, "Expect parameter type.");
                 Token paramName = consume(new TokenType[]{TokenType.IDENTIFIER}, "Expect parameter name.");
-                params.add(new ParameterNode(paramType.tokenType(), paramName.lexeme()));
+                params.add(new ParameterNode(paramType.tokenType(), paramName.text()));
             } while (match(TokenType.COMMA));
         }
 
@@ -60,7 +60,7 @@ public class Parser {
 
         BlockNode body = parseBlock();
 
-        return new FunctionNode(name.lexeme(), returnType.lexeme(), params, body);
+        return new FunctionNode(name.text(), returnType.text(), params, body);
     }
 
 
@@ -89,13 +89,13 @@ public class Parser {
         Token name = consume(TokenType.IDENTIFIER, "Expect variable name after type.");
 
         ExpressionNode initializer = null;
-        if (match(TokenType.EQUAL)) {
+        if (match(TokenType.ASSIGN)) {
             initializer = parseExpression();
         }
 
         consume(TokenType.SEMICOLON, "Expect ';' after variable declaration.");
 
-        return new VariableNode(typeToken.lexeme(), name.lexeme(), initializer);
+        return new VariableNode(typeToken.text(), name.text(), initializer);
     }
 
 
@@ -129,7 +129,7 @@ public class Parser {
 
     private ExpressionNode parseLogicOr() {
         ExpressionNode expr = parseLogicAnd();
-        while (match(TokenType.OR_OR)) {
+        while (match(TokenType.OR)) {
             Token op = previous();
             ExpressionNode right = parseLogicAnd();
             expr = new BinaryNode(expr, op, right);
@@ -139,7 +139,7 @@ public class Parser {
 
     private ExpressionNode parseLogicAnd() {
         ExpressionNode expr = parseEquality();
-        while (match(TokenType.AND_AND)) {
+        while (match(TokenType.AND)) {
             Token op = previous();
             ExpressionNode right = parseEquality();
             expr = new BinaryNode(expr, op, right);
@@ -149,7 +149,7 @@ public class Parser {
 
     private ExpressionNode parseEquality() {
         ExpressionNode expr = parseComparison();
-        while (match(TokenType.EQUAL_EQUAL, TokenType.NOT_EQUAL)) {
+        while (match(TokenType.EQUAL, TokenType.NOT_EQUAL)) {
             Token op = previous();
             ExpressionNode right = parseComparison();
             expr = new BinaryNode(expr, op, right);
@@ -197,7 +197,7 @@ public class Parser {
     }
 
     private ExpressionNode parseCallOrPrimary() {
-        if (match(TokenType.NUMBER)) return new LiteralNode(Integer.parseInt(previous().lexeme()));
+        if (match(TokenType.NUMBER)) return new LiteralNode(Integer.parseInt(previous().text()));
         if (match(TokenType.TRUE)) return new LiteralNode(true);
         if (match(TokenType.FALSE)) return new LiteralNode(false);
         if (match(TokenType.IDENTIFIER)) {
@@ -210,9 +210,9 @@ public class Parser {
                     } while (match(TokenType.COMMA));
                 }
                 consume(TokenType.RPAREN, "Expect ')' after arguments.");
-                return new CallNode(new IdentifierNode(ident.lexeme()), args);
+                return new CallNode(new IdentifierNode(ident.text()), args);
             } else {
-                return new IdentifierNode(ident.lexeme());
+                return new IdentifierNode(ident.text());
             }
         }
         if (match(TokenType.LPAREN)) {
@@ -280,9 +280,9 @@ public class Parser {
         throw error(peek(), message);
     }
 
-    private ParseException error(Token token, String message) {
+    private ParserException error(Token token, String message) {
         //TODO add logs
-        throw new ParseException(token, message);
+        throw new ParserException(token, message);
     }
 
     private void synchronize() {
@@ -302,3 +302,5 @@ public class Parser {
         }
     }
 }
+
+

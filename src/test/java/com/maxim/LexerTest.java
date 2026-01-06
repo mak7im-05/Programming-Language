@@ -1,8 +1,8 @@
 package com.maxim;
 
-import com.maxim.Lexer.Lexer;
-import com.maxim.Lexer.Token;
-import com.maxim.Lexer.TokenType;
+import com.maxim.lexer.Lexer;
+import com.maxim.lexer.Token;
+import com.maxim.lexer.TokenType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -195,4 +195,14 @@ public class LexerTest {
         ), types);
     }
 
+    @Test
+    void testStringToken() {
+        Lexer lexer = new Lexer("\"Hello, world!\"");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(2, tokens.size());
+        assertEquals(TokenType.STRING, tokens.get(0).tokenType());
+        assertEquals("Hello, world!", tokens.get(0).text());
+        assertEquals(TokenType.EOF, tokens.get(1).tokenType());
+    }
 }

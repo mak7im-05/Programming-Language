@@ -1,3 +1,5 @@
+package com.maxim;
+
 import com.maxim.lexer.Lexer;
 import com.maxim.lexer.Token;
 import com.maxim.lexer.TokenType;
@@ -129,11 +131,11 @@ public class ParserTest {
 
     @Test
     void testBooleanLiteral() {
-        Parser parser = parserFromSource("bool flag = true;");
+        Parser parser = parserFromSource("boolean flag = true;");
         ProgramNode program = parser.parseProgram();
 
         VariableNode var = (VariableNode) program.declaration().getFirst();
-        assertEquals("bool", var.getType());
+        assertEquals("boolean", var.getType());
         assertEquals("flag", var.getName());
         assertInstanceOf(LiteralNode.class, var.getInitializer());
         assertEquals(true, ((LiteralNode) var.getInitializer()).getValue());
@@ -158,7 +160,7 @@ public class ParserTest {
 
     @Test
     void testUnaryOperators() {
-        Parser parser = parserFromSource("int x = -5; bool y = !true;");
+        Parser parser = parserFromSource("int x = -5; boolean y = !true;");
         ProgramNode program = parser.parseProgram();
 
         VariableNode x = (VariableNode) program.declaration().get(0);
@@ -174,8 +176,8 @@ public class ParserTest {
         ProgramNode program = parser.parseProgram();
 
         BinaryNode expr = (BinaryNode) ((ExpressionStatementNode) program.declaration().getFirst()).getExpression();
-        assertEquals(TokenType.OR_OR, expr.getOperator().tokenType());
-        assertEquals(TokenType.AND_AND, ((BinaryNode) expr.getLeft()).getOperator().tokenType());
+        assertEquals(TokenType.OR, expr.getOperator().tokenType());
+        assertEquals(TokenType.AND, ((BinaryNode) expr.getLeft()).getOperator().tokenType());
     }
 
     @Test
@@ -190,7 +192,7 @@ public class ParserTest {
         assertEquals(TokenType.GREATER_EQUAL, ge.getOperator().tokenType());
 
         BinaryNode eq = (BinaryNode) ((ExpressionStatementNode) program.declaration().get(2)).getExpression();
-        assertEquals(TokenType.EQUAL_EQUAL, eq.getOperator().tokenType());
+        assertEquals(TokenType.EQUAL, eq.getOperator().tokenType());
     }
 
     @Test
@@ -215,7 +217,7 @@ public class ParserTest {
 
     @Test
     void testBooleanExpressions() {
-        Parser parser = parserFromSource("bool flag = !true || false && x > 0;");
+        Parser parser = parserFromSource("boolean flag = !true || false && x > 0;");
         ProgramNode program = parser.parseProgram();
 
         VariableNode var = (VariableNode) program.declaration().getFirst();

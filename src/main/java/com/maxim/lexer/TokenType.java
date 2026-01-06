@@ -4,6 +4,7 @@ public enum TokenType {
     // идентификаторы и литералы
     IDENTIFIER,
     NUMBER,
+    STRING,
     TRUE("true"),
     FALSE("false"),
 

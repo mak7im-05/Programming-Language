@@ -1,11 +1,15 @@
 package com.maxim.Lexer;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public class Lexer {
-    private final String source;
+
+    private final Map<String, TokenType> keywords = new HashMap<>();
+
+    private final String code;
     private final List<Token> tokens = new ArrayList<>();
 
     private int start = 0;
@@ -14,19 +18,13 @@ public class Lexer {
     private int line = 1;
     private int column = 1;
 
-    private final Map<String, TokenType> keywords = Map.of(
-            "int", TokenType.INT,
-            "bool", TokenType.BOOL,
-            "string", TokenType.STRING,
-            "true", TokenType.TRUE,
-            "false", TokenType.FALSE,
-            "if", TokenType.IF,
-            "else", TokenType.ELSE,
-            "return", TokenType.RETURN
-    );
-
-    public Lexer(String source) {
-        this.source = source;
+    public Lexer(String code) {
+        this.code = code;
+        for (var tokenType : TokenType.values()) {
+            if (tokenType.text != null) {
+                keywords.put(tokenType.text, tokenType);
+            }
+        }
     }
 
     public List<Token> getTokens() {
@@ -85,11 +83,11 @@ public class Lexer {
                 break;
 
             case '=':
-                addToken(match('=') ? TokenType.EQUAL_EQUAL : TokenType.EQUAL);
+                addToken(match('=') ? TokenType.EQUAL : TokenType.ASSIGN);
                 break;
 
             case '!':
-                addToken(match('=') ? TokenType.BANG_EQUAL : TokenType.BANG);
+                addToken(match('=') ? TokenType.NOT_EQUAL : TokenType.NOT);
                 break;
 
             case '<':
@@ -101,12 +99,12 @@ public class Lexer {
                 break;
 
             case '&':
-                if (match('&')) addToken(TokenType.AND_AND);
+                if (match('&')) addToken(TokenType.AND);
                 else error("Unexpected '&'. Did you mean && ?");
                 break;
 
             case '|':
-                if (match('|')) addToken(TokenType.OR_OR);
+                if (match('|')) addToken(TokenType.OR);
                 else error("Unexpected '|'. Did you mean || ?");
                 break;
 
@@ -123,7 +121,7 @@ public class Lexer {
             default:
                 if (isDigit(c)) {
                     number();
-                } else if (isAlpha(c)) {
+                } else if (isChar(c)) {
                     identifier();
                 } else {
                     error("Unexpected character: '" + c + "'");
@@ -136,17 +134,15 @@ public class Lexer {
         while (isDigit(peek())) {
             advance();
         }
-
-        String text = source.substring(start, current);
-        addToken(TokenType.NUMBER, Long.parseLong(text));
+        addToken(TokenType.NUMBER);
     }
 
     private void identifier() {
-        while (isAlphaNumeric(peek())) {
+        while (isCharNumeric(peek())) {
             advance();
         }
 
-        String text = source.substring(start, current);
+        String text = code.substring(start, current);
 
         TokenType type = keywords.getOrDefault(text, TokenType.IDENTIFIER);
         addToken(type);
@@ -176,7 +172,7 @@ public class Lexer {
 
     private boolean match(char expected) {
         if (isAtEnd()) return false;
-        if (source.charAt(current) != expected) return false;
+        if (code.charAt(current) != expected) return false;
 
         current++;
         column++;
@@ -185,45 +181,41 @@ public class Lexer {
 
     private char peek() {
         if (isAtEnd()) return '\0';
-        return source.charAt(current);
+        return code.charAt(current);
     }
 
     private char peekNext() {
-        if (current + 1 >= source.length()) return '\0';
-        return source.charAt(current + 1);
+        if (current + 1 >= code.length()) return '\0';
+        return code.charAt(current + 1);
     }
 
     private boolean isAtEnd() {
-        return current >= source.length();
+        return current >= code.length();
     }
 
     private char advance() {
         current++;
         column++;
-        return source.charAt(current - 1);
+        return code.charAt(current - 1);
     }
 
     private void addToken(TokenType type) {
-        addToken(type, null);
-    }
-
-    private void addToken(TokenType type, Object literal) {
-        String text = source.substring(start, current);
-        tokens.add(new Token(type, text, literal, line, column - (current - start)));
+        String text = code.substring(start, current);
+        tokens.add(new Token(type, text, line, column - (current - start)));
     }
 
     private boolean isDigit(char c) {
         return c >= '0' && c <= '9';
     }
 
-    private boolean isAlpha(char c) {
+    private boolean isChar(char c) {
         return (c >= 'a' && c <= 'z') ||
                 (c >= 'A' && c <= 'Z') ||
                 c == '_';
     }
 
-    private boolean isAlphaNumeric(char c) {
-        return isAlpha(c) || isDigit(c);
+    private boolean isCharNumeric(char c) {
+        return isChar(c) || isDigit(c);
     }
 
     private void error(String message) {

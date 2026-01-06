@@ -2,25 +2,53 @@ package com.maxim.lexer;
 
 public enum TokenType {
     // идентификаторы и литералы
-    IDENTIFIER, NUMBER,
+    IDENTIFIER,
+    NUMBER,
+    TRUE("true"),
+    FALSE("false"),
 
     // ключевые слова
-    INT, STRING, BOOL, TRUE, FALSE,
-    IF, ELSE, RETURN,
+    INT("int"),
+    BOOL("boolean"),
+    IF("if"),
+    ELSE("else"),
+    RETURN("return"),
 
     // операторы
-    PLUS, MINUS, STAR, SLASH, PERCENT,
-    EQUAL, EQUAL_EQUAL,
-    NOT, NOT_EQUAL,
-    LESS, LESS_EQUAL,
-    GREATER, GREATER_EQUAL,
-    AND_AND, OR_OR,
+    PLUS,
+    MINUS,
+    STAR,
+    SLASH,
+    PERCENT,
+    ASSIGN,
+
+    EQUAL,
+    NOT,
+    NOT_EQUAL,
+    LESS,
+    LESS_EQUAL,
+    GREATER,
+    GREATER_EQUAL,
+    AND,
+    OR,
 
     // разделители
-    LPAREN, RPAREN,
-    LBRACE, RBRACE,
-    COMMA, SEMICOLON,
+    LPAREN,
+    RPAREN,
+    LBRACE,
+    RBRACE,
+    COMMA,
+    SEMICOLON,
 
     // конец файла
-    EOF
+    EOF;
+
+    public String text;
+
+    TokenType(String text) {
+        this.text = text;
+    }
+
+    TokenType() {
+    }
 }

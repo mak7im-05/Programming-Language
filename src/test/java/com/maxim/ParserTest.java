@@ -325,4 +325,67 @@ public class ParserTest {
         BinaryNode nMinus1 = (BinaryNode) recursiveCall.getArgs().getFirst();
         assertEquals(TokenType.MINUS, nMinus1.getOperator().tokenType());
     }
+
+    @Test
+    void testLongLiteralDeclaration() {
+        Parser parser = parserFromSource("long x = 123L;");
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ASTNode stmt = program.declaration().getFirst();
+        assertInstanceOf(VariableNode.class, stmt);
+
+        VariableNode var = (VariableNode) stmt;
+        assertEquals("long", var.getType());
+        assertEquals("x", var.getName());
+        assertInstanceOf(LiteralNode.class, var.getInitializer());
+
+        LiteralNode literal = (LiteralNode) var.getInitializer();
+        assertEquals(123L, literal.getValue());
+        assertInstanceOf(Long.class, literal.getValue());
+    }
+
+    @Test
+    void testLongLiteralMaxValue() {
+        Parser parser = parserFromSource("long max = 9223372036854775807L;");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        LiteralNode literal = (LiteralNode) var.getInitializer();
+
+        assertEquals(Long.MAX_VALUE, literal.getValue());
+        assertInstanceOf(Long.class, literal.getValue());
+    }
+
+    @Test
+    void testLongLiteralInExpression() {
+        Parser parser = parserFromSource("long result = 100L + 200L;");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertInstanceOf(BinaryNode.class, var.getInitializer());
+
+        BinaryNode binary = (BinaryNode) var.getInitializer();
+        assertEquals(TokenType.PLUS, binary.getOperator().tokenType());
+
+        LiteralNode left = (LiteralNode) binary.getLeft();
+        LiteralNode right = (LiteralNode) binary.getRight();
+
+        assertEquals(100L, left.getValue());
+        assertEquals(200L, right.getValue());
+        assertInstanceOf(Long.class, left.getValue());
+        assertInstanceOf(Long.class, right.getValue());
+    }
+
+    @Test
+    void testReturnLongLiteral() {
+        Parser parser = parserFromSource("return 999L;");
+        ProgramNode program = parser.parseProgram();
+
+        ReturnNode ret = (ReturnNode) program.declaration().getFirst();
+        LiteralNode literal = (LiteralNode) ret.getValue();
+
+        assertEquals(999L, literal.getValue());
+        assertInstanceOf(Long.class, literal.getValue());
+    }
 }

@@ -205,4 +205,43 @@ public class LexerTest {
         assertEquals("Hello, world!", tokens.get(0).text());
         assertEquals(TokenType.EOF, tokens.get(1).tokenType());
     }
+
+    @Test
+    void testLongLiteralUppercase() {
+        Lexer lexer = new Lexer("123L");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(2, tokens.size());
+        assertEquals(TokenType.LONG_LITERAL, tokens.get(0).tokenType());
+        assertEquals("123L", tokens.get(0).text());
+        assertEquals(TokenType.EOF, tokens.get(1).tokenType());
+    }
+
+    @Test
+    void testLongLiteralInDeclaration() {
+        Lexer lexer = new Lexer("long x = 9223372036854775807L;");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(TokenType.LONG, tokens.get(0).tokenType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(1).tokenType());
+        assertEquals(TokenType.ASSIGN, tokens.get(2).tokenType());
+        assertEquals(TokenType.LONG_LITERAL, tokens.get(3).tokenType());
+        assertEquals("9223372036854775807L", tokens.get(3).text());
+        assertEquals(TokenType.SEMICOLON, tokens.get(4).tokenType());
+    }
+
+    @Test
+    void testMixedIntAndLongLiterals() {
+        Lexer lexer = new Lexer("42 + 100L - 7L");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(TokenType.NUMBER, tokens.get(0).tokenType());
+        assertEquals("42", tokens.get(0).text());
+        assertEquals(TokenType.PLUS, tokens.get(1).tokenType());
+        assertEquals(TokenType.LONG_LITERAL, tokens.get(2).tokenType());
+        assertEquals("100L", tokens.get(2).text());
+        assertEquals(TokenType.MINUS, tokens.get(3).tokenType());
+        assertEquals(TokenType.LONG_LITERAL, tokens.get(4).tokenType());
+        assertEquals("7L", tokens.get(4).text());
+    }
 }

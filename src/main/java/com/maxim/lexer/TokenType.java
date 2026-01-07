@@ -4,6 +4,7 @@ public enum TokenType {
     // идентификаторы и литералы
     IDENTIFIER,
     NUMBER,
+    LONG_LITERAL,  // числа с суффиксом L (например, 123L)
     STRING,
     TRUE("true"),
     FALSE("false"),
@@ -11,6 +12,7 @@ public enum TokenType {
     // ключевые слова
     INT("int"),
     BOOL("boolean"),
+    LONG("long"),
     IF("if"),
     ELSE("else"),
     RETURN("return"),

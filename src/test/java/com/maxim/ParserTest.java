@@ -373,7 +373,7 @@ public class ParserTest {
         BinaryNode condition = (BinaryNode) forNode.getCondition();
         assertEquals(TokenType.LESS, condition.getOperator().tokenType());
 
-        assertNotNull(forNode.getIncrement());
+        assertNotNull(forNode.getUpdate());
 
         assertNotNull(forNode.getBody());
         assertEquals(1, forNode.getBody().getStatements().size());
@@ -392,7 +392,7 @@ public class ParserTest {
         ForNode forNode = (ForNode) program.declaration().getFirst();
         assertNull(forNode.getInitializer());
         assertNotNull(forNode.getCondition());
-        assertNotNull(forNode.getIncrement());
+        assertNotNull(forNode.getUpdate());
     }
 
     @Test
@@ -408,7 +408,7 @@ public class ParserTest {
         ForNode forNode = (ForNode) program.declaration().getFirst();
         assertNotNull(forNode.getInitializer());
         assertNull(forNode.getCondition());
-        assertNotNull(forNode.getIncrement());
+        assertNotNull(forNode.getUpdate());
     }
 
     @Test
@@ -425,7 +425,7 @@ public class ParserTest {
         ForNode forNode = (ForNode) program.declaration().getFirst();
         assertNotNull(forNode.getInitializer());
         assertNotNull(forNode.getCondition());
-        assertNull(forNode.getIncrement());
+        assertNull(forNode.getUpdate());
     }
 
     @Test
@@ -442,7 +442,7 @@ public class ParserTest {
         ForNode forNode = (ForNode) program.declaration().getFirst();
         assertNull(forNode.getInitializer());
         assertNull(forNode.getCondition());
-        assertNull(forNode.getIncrement());
+        assertNull(forNode.getUpdate());
         assertNotNull(forNode.getBody());
     }
 
@@ -459,7 +459,7 @@ public class ParserTest {
         ForNode forNode = (ForNode) program.declaration().getFirst();
         assertInstanceOf(ExpressionStatementNode.class, forNode.getInitializer());
         assertNotNull(forNode.getCondition());
-        assertNotNull(forNode.getIncrement());
+        assertNotNull(forNode.getUpdate());
     }
 
     @Test
@@ -476,7 +476,7 @@ public class ParserTest {
         ForNode forNode = (ForNode) program.declaration().getFirst();
         assertNull(forNode.getInitializer());
         assertNotNull(forNode.getCondition());
-        assertNull(forNode.getIncrement());
+        assertNull(forNode.getUpdate());
     }
 
     @Test

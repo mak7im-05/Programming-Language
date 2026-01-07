@@ -13,6 +13,8 @@ public enum TokenType {
     BOOL("boolean"),
     IF("if"),
     ELSE("else"),
+    WHILE("while"),
+    FOR("for"),
     RETURN("return"),
 
     // операторы

@@ -79,6 +79,8 @@ public class Parser {
             return parseVarDecl(previous());
 
         if (match(TokenType.IF)) return parseIfStmt();
+        if (match(TokenType.WHILE)) return parseWhileStmt();
+        if (match(TokenType.FOR)) return parseForStmt();
         if (match(TokenType.RETURN)) return parseReturnStmt();
 
         return parseExprStatement();
@@ -98,6 +100,17 @@ public class Parser {
         return new VariableNode(typeToken.text(), name.text(), initializer);
     }
 
+    private VariableNode parseVarDeclWithoutSemicolon(Token typeToken) {
+        Token name = consume(TokenType.IDENTIFIER, "Expect variable name after type.");
+
+        ExpressionNode initializer = null;
+        if (match(TokenType.ASSIGN)) {
+            initializer = parseExpression();
+        }
+
+        return new VariableNode(typeToken.text(), name.text(), initializer);
+    }
+
 
     private IfNode parseIfStmt() {
         consume(TokenType.LPAREN, "Expect '(' after 'if'.");
@@ -109,6 +122,46 @@ public class Parser {
             elseBranch = parseBlock();
         }
         return new IfNode(condition, thenBranch, elseBranch);
+    }
+
+    private WhileNode parseWhileStmt() {
+        consume(TokenType.LPAREN, "Expect '(' after 'while'.");
+        ExpressionNode condition = parseExpression();
+        consume(TokenType.RPAREN, "Expect ')' after while condition.");
+        BlockNode body = parseBlock();
+        return new WhileNode(condition, body);
+    }
+
+    private ForNode parseForStmt() {
+        consume(TokenType.LPAREN, "Expect '(' after 'for'.");
+
+        ASTNode initializer = null;
+        if (match(TokenType.SEMICOLON)) {
+            initializer = null;
+        } else if (match(TokenType.INT, TokenType.STRING, TokenType.BOOL)) {
+            initializer = parseVarDeclWithoutSemicolon(previous());
+            consume(TokenType.SEMICOLON, "Expect ';' after for loop initializer.");
+        } else {
+            ExpressionNode expr = parseExpression();
+            consume(TokenType.SEMICOLON, "Expect ';' after for loop initializer.");
+            initializer = new ExpressionStatementNode(expr);
+        }
+
+        ExpressionNode condition = null;
+        if (!check(TokenType.SEMICOLON)) {
+            condition = parseExpression();
+        }
+        consume(TokenType.SEMICOLON, "Expect ';' after for loop condition.");
+
+        ExpressionNode increment = null;
+        if (!check(TokenType.RPAREN)) {
+            increment = parseExpression();
+        }
+        consume(TokenType.RPAREN, "Expect ')' after for clauses.");
+
+        BlockNode body = parseBlock();
+
+        return new ForNode(initializer, condition, increment, body);
     }
 
     private ReturnNode parseReturnStmt() {
@@ -124,7 +177,24 @@ public class Parser {
     }
 
     private ExpressionNode parseExpression() {
-        return parseLogicOr();
+        return parseAssignment();
+    }
+
+    private ExpressionNode parseAssignment() {
+        ExpressionNode expr = parseLogicOr();
+
+        if (match(TokenType.ASSIGN)) {
+            Token equals = previous();
+            ExpressionNode value = parseAssignment();
+
+            if (expr instanceof IdentifierNode) {
+                return new BinaryNode(expr, equals, value);
+            }
+
+            throw new ParserException(equals, "Invalid assignment target.");
+        }
+
+        return expr;
     }
 
     private ExpressionNode parseLogicOr() {
@@ -294,6 +364,8 @@ public class Parser {
                 case STRING:
                 case BOOL:
                 case IF:
+                case FOR:
+                case WHILE:
                 case RETURN:
                     return;
             }

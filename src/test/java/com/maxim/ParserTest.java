@@ -325,4 +325,193 @@ public class ParserTest {
         BinaryNode nMinus1 = (BinaryNode) recursiveCall.getArgs().getFirst();
         assertEquals(TokenType.MINUS, nMinus1.getOperator().tokenType());
     }
+
+    @Test
+    void testWhileLoop() {
+        String code = """
+                while (x > 0) {
+                    x = x - 1;
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ASTNode node = program.declaration().getFirst();
+        assertInstanceOf(WhileNode.class, node);
+
+        WhileNode whileNode = (WhileNode) node;
+        assertInstanceOf(BinaryNode.class, whileNode.getCondition());
+        BinaryNode condition = (BinaryNode) whileNode.getCondition();
+        assertEquals(TokenType.GREATER, condition.getOperator().tokenType());
+
+        assertNotNull(whileNode.getBody());
+        assertEquals(1, whileNode.getBody().getStatements().size());
+    }
+
+    @Test
+    void testForLoop() {
+        String code = """
+                for (int i = 0; i < 10; i = i + 1) {
+                    print(i);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        ASTNode node = program.declaration().getFirst();
+        assertInstanceOf(ForNode.class, node);
+
+        ForNode forNode = (ForNode) node;
+
+        assertInstanceOf(VariableNode.class, forNode.getInitializer());
+        VariableNode init = (VariableNode) forNode.getInitializer();
+        assertEquals("i", init.getName());
+        assertEquals("int", init.getType());
+
+        assertInstanceOf(BinaryNode.class, forNode.getCondition());
+        BinaryNode condition = (BinaryNode) forNode.getCondition();
+        assertEquals(TokenType.LESS, condition.getOperator().tokenType());
+
+        assertNotNull(forNode.getUpdate());
+
+        assertNotNull(forNode.getBody());
+        assertEquals(1, forNode.getBody().getStatements().size());
+    }
+
+    @Test
+    void testForLoopWithoutInitializer() {
+        String code = """
+                for (; i < 10; i = i + 1) {
+                    print(i);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertNull(forNode.getInitializer());
+        assertNotNull(forNode.getCondition());
+        assertNotNull(forNode.getUpdate());
+    }
+
+    @Test
+    void testForLoopWithoutCondition() {
+        String code = """
+                for (int i = 0; ; i = i + 1) {
+                    print(i);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertNotNull(forNode.getInitializer());
+        assertNull(forNode.getCondition());
+        assertNotNull(forNode.getUpdate());
+    }
+
+    @Test
+    void testForLoopWithoutIncrement() {
+        String code = """
+                for (int i = 0; i < 10; ) {
+                    print(i);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertNotNull(forNode.getInitializer());
+        assertNotNull(forNode.getCondition());
+        assertNull(forNode.getUpdate());
+    }
+
+    @Test
+    void testForLoopInfinite() {
+        String code = """
+                for (;;) {
+                    print(x);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertNull(forNode.getInitializer());
+        assertNull(forNode.getCondition());
+        assertNull(forNode.getUpdate());
+        assertNotNull(forNode.getBody());
+    }
+
+    @Test
+    void testForLoopWithExpressionInitializer() {
+        String code = """
+                for (i = 0; i < 10; i = i + 1) {
+                    print(i);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertInstanceOf(ExpressionStatementNode.class, forNode.getInitializer());
+        assertNotNull(forNode.getCondition());
+        assertNotNull(forNode.getUpdate());
+    }
+
+    @Test
+    void testForLoopOnlyCondition() {
+        String code = """
+                for (; i < 10; ) {
+                    i = i + 1;
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertNull(forNode.getInitializer());
+        assertNotNull(forNode.getCondition());
+        assertNull(forNode.getUpdate());
+    }
+
+    @Test
+    void testForLoopComplexExpressions() {
+        String code = """
+                for (int i = 0; i < 10 && x > 0; i = i + 1) {
+                    print(i);
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertNotNull(forNode.getInitializer());
+        
+        assertInstanceOf(BinaryNode.class, forNode.getCondition());
+        BinaryNode condition = (BinaryNode) forNode.getCondition();
+        assertEquals(TokenType.AND, condition.getOperator().tokenType());
+    }
+
+    @Test
+    void testNestedLoops() {
+        String code = """
+                for (int i = 0; i < 10; i = i + 1) {
+                    while (x > 0) {
+                        x = x - 1;
+                    }
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        ForNode forNode = (ForNode) program.declaration().getFirst();
+        assertEquals(1, forNode.getBody().getStatements().size());
+        assertInstanceOf(WhileNode.class, forNode.getBody().getStatements().getFirst());
+    }
+
 }

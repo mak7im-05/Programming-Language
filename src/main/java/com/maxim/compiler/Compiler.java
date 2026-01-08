@@ -25,7 +25,8 @@ public class Compiler {
      * Скомпилировать программу
      */
     public Bytecode compile(ProgramNode program) {
-        enterScope(); // Глобальный scope
+        // Зарезервировать место для JMP в начале (перепрыгнуть через функции)
+        int jmpPlaceholder = bytecode.emit(Instruction.jmp(0));
         
         // Первый проход: собрать информацию о функциях
         for (ASTNode node : program.declaration()) {
@@ -38,12 +39,22 @@ public class Compiler {
         for (ASTNode node : program.declaration()) {
             if (node instanceof FunctionNode func) {
                 compileFunction(func);
-            } else if (node instanceof StatementNode stmt) {
-                // Компилировать глобальные statements
-                compileStatement(stmt);
             }
         }
         
+        // Запомнить адрес начала main code
+        int mainStart = bytecode.size();
+        
+        // Патчить JMP чтобы прыгнуть к main code
+        bytecode.patchInstruction(jmpPlaceholder, Instruction.jmp(mainStart));
+        
+        // Третий проход: скомпилировать глобальные statements
+        enterScope(); // Глобальный scope
+        for (ASTNode node : program.declaration()) {
+            if (node instanceof StatementNode stmt) {
+                compileStatement(stmt);
+            }
+        }
         exitScope(); // Глобальный scope
 
         return bytecode;
@@ -306,6 +317,8 @@ public class Compiler {
         Object value = literal.getValue();
         if (value instanceof Integer) {
             bytecode.emit(Instruction.ldcInt((Integer) value));
+        } else if (value instanceof Long) {
+            bytecode.emit(Instruction.ldcLong((Long) value));
         } else if (value instanceof String) {
             int index = bytecode.addStringConstant((String) value);
             bytecode.emit(Instruction.ldcString(index));
@@ -398,6 +411,12 @@ public class Compiler {
 
         String funcName = ident.getIdentifier();
 
+        // Проверить встроенные функции
+        if (funcName.equals("print")) {
+            compileBuiltinPrint(call);
+            return;
+        }
+
         // Обычный вызов функции
         // Скомпилировать аргументы
         for (ExpressionNode arg : call.getArgs()) {
@@ -406,6 +425,24 @@ public class Compiler {
 
         int funcIndex = bytecode.getFunctionIndex(funcName);
         bytecode.emit(Instruction.call(funcIndex));
+    }
+
+    /**
+     * Скомпилировать встроенную функцию print()
+     */
+    private void compileBuiltinPrint(CallNode call) {
+        if (call.getArgs().size() != 1) {
+            throw new CompilationException("print() expects exactly 1 argument");
+        }
+
+        ExpressionNode arg = call.getArgs().get(0);
+        compileExpression(arg);
+
+        // Используем универсальный PRINT который определит тип в рантайме
+        bytecode.emit(Opcode.PRINT);
+        
+        // Положить dummy значение в стек, чтобы ExpressionStatement мог сделать POP
+        bytecode.emit(Instruction.ldcInt(0));
     }
 
     // ============ Управление областью видимости ============

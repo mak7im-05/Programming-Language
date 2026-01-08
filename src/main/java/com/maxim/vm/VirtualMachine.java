@@ -1,0 +1,415 @@
+package com.maxim.vm;
+
+import com.maxim.bytecode.Bytecode;
+import com.maxim.bytecode.FunctionMetadata;
+import com.maxim.bytecode.Instruction;
+import com.maxim.bytecode.Opcode;
+
+import java.util.Stack;
+
+/**
+ * Stack-based виртуальная машина для выполнения байткода.
+ * Архитектура:
+ * - Operand Stack - стек операндов для вычислений
+ * - Call Stack - стек вызовов для функций и локальных переменных
+ * - Instruction Pointer (IP) - указатель на текущую инструкцию
+ */
+public class VirtualMachine {
+    private final Bytecode bytecode;
+    private final Stack<Object> operandStack = new Stack<>();
+    private final Stack<CallFrame> callStack = new Stack<>();
+    private final CallFrame globalFrame; // Глобальный фрейм для переменных вне функций
+    private int ip = 0; // Instruction pointer
+
+    public VirtualMachine(Bytecode bytecode) {
+        this.bytecode = bytecode;
+        // Создать глобальный фрейм с большим количеством переменных
+        this.globalFrame = new CallFrame(0, 256);
+    }
+
+    /**
+     * Запустить выполнение программы
+     */
+    public void execute() {
+        try {
+            while (ip < bytecode.size()) {
+                Instruction instr = bytecode.getInstruction(ip);
+                ip++;
+                executeInstruction(instr);
+            }
+        } catch (VMException e) {
+            System.err.println("Runtime error at IP=" + (ip - 1) + ": " + e.getMessage());
+            throw e;
+        }
+    }
+
+    /**
+     * Выполнить одну инструкцию
+     */
+    private void executeInstruction(Instruction instr) {
+        Opcode opcode = instr.getOpcode();
+
+        switch (opcode) {
+            // === Загрузка констант ===
+            case LDC_INT -> {
+                int value = instr.getParametersAsInt4();
+                operandStack.push(value);
+            }
+            case LDC_LONG -> {
+                long value = instr.getParametersAsLong8();
+                operandStack.push(value);
+            }
+            case LDC_STRING -> {
+                int index = instr.getParametersAsInt2();
+                String value = bytecode.getStringConstant(index);
+                operandStack.push(value);
+            }
+            case LDC_TRUE -> operandStack.push(true);
+            case LDC_FALSE -> operandStack.push(false);
+
+            // === Переменные ===
+            case LOAD -> {
+                int index = instr.getParametersAsInt2();
+                Object value = getCurrentFrame().getLocal(index);
+                operandStack.push(value);
+            }
+            case STORE -> {
+                int index = instr.getParametersAsInt2();
+                Object value = operandStack.pop();
+                getCurrentFrame().setLocal(index, value);
+            }
+
+            // === Арифметические операции ===
+            case ADD -> binaryNumericOp((a, b) -> {
+                if (a instanceof Long || b instanceof Long) {
+                    return toLong(a) + toLong(b);
+                }
+                return (Integer)a + (Integer)b;
+            });
+            case SUB -> binaryNumericOp((a, b) -> {
+                if (a instanceof Long || b instanceof Long) {
+                    return toLong(a) - toLong(b);
+                }
+                return (Integer)a - (Integer)b;
+            });
+            case MUL -> binaryNumericOp((a, b) -> {
+                if (a instanceof Long || b instanceof Long) {
+                    return toLong(a) * toLong(b);
+                }
+                return (Integer)a * (Integer)b;
+            });
+            case DIV -> {
+                Object bObj = operandStack.pop();
+                Object aObj = operandStack.pop();
+                if (aObj instanceof Long || bObj instanceof Long) {
+                    long a = toLong(aObj);
+                    long b = toLong(bObj);
+                    if (b == 0) throw new VMException("Division by zero");
+                    operandStack.push(a / b);
+                } else {
+                    int a = (Integer)aObj;
+                    int b = (Integer)bObj;
+                    if (b == 0) throw new VMException("Division by zero");
+                    operandStack.push(a / b);
+                }
+            }
+            case MOD -> {
+                int b = popInt();
+                int a = popInt();
+                if (b == 0) {
+                    throw new VMException("Modulo by zero");
+                }
+                operandStack.push(a % b);
+            }
+
+            // === Логические операции ===
+            case NOT -> {
+                boolean value = popBool();
+                operandStack.push(!value);
+            }
+            case AND -> {
+                boolean b = popBool();
+                boolean a = popBool();
+                operandStack.push(a && b);
+            }
+            case OR -> {
+                boolean b = popBool();
+                boolean a = popBool();
+                operandStack.push(a || b);
+            }
+
+            // === Операции сравнения ===
+            case EQ -> compareOp((a, b) -> a.equals(b));
+            case NE -> compareOp((a, b) -> !a.equals(b));
+            case LT -> compareNumericOp((a, b) -> a < b);
+            case LE -> compareNumericOp((a, b) -> a <= b);
+            case GT -> compareNumericOp((a, b) -> a > b);
+            case GE -> compareNumericOp((a, b) -> a >= b);
+
+            // === Управление потоком ===
+            case JMP -> {
+                int offset = instr.getParametersAsInt2();
+                ip = offset;
+            }
+            case JMP_FALSE -> {
+                int offset = instr.getParametersAsInt2();
+                boolean condition = popBool();
+                if (!condition) {
+                    ip = offset;
+                }
+            }
+            case JMP_TRUE -> {
+                int offset = instr.getParametersAsInt2();
+                boolean condition = popBool();
+                if (condition) {
+                    ip = offset;
+                }
+            }
+
+            // === Вызовы функций ===
+            case CALL -> {
+                int functionIndex = instr.getParametersAsInt2();
+                FunctionMetadata func = bytecode.getFunctionByIndex(functionIndex);
+                callFunction(func);
+            }
+            case RET -> {
+                returnFromFunction();
+            }
+            case RET_VALUE -> {
+                Object returnValue = operandStack.pop();
+                returnFromFunction();
+                operandStack.push(returnValue);
+            }
+
+            // === Работа со стеком ===
+            case POP -> operandStack.pop();
+            case DUP -> {
+                Object value = operandStack.peek();
+                operandStack.push(value);
+            }
+
+            // === Встроенные функции ===
+            case PRINT -> {
+                Object value = operandStack.pop();
+                System.out.println(value);
+            }
+            case PRINT_INT -> {
+                int value = popInt();
+                System.out.println(value);
+            }
+            case PRINT_LONG -> {
+                long value = popLong();
+                System.out.println(value);
+            }
+            case PRINT_STRING -> {
+                String value = popString();
+                System.out.println(value);
+            }
+            case PRINT_BOOL -> {
+                boolean value = popBool();
+                System.out.println(value);
+            }
+
+            // === Разное ===
+            case NOP -> {} // No operation
+            case HALT -> {
+                ip = bytecode.size(); // Остановить выполнение
+            }
+
+            default -> throw new VMException("Unknown opcode: " + opcode);
+        }
+    }
+
+    /**
+     * Вызвать функцию
+     */
+    private void callFunction(FunctionMetadata func) {
+        // Создать новый фрейм для функции
+        CallFrame frame = new CallFrame(ip, func.localVariableCount());
+
+        // Снять параметры со стека в обратном порядке
+        Object[] params = new Object[func.parameterCount()];
+        for (int i = func.parameterCount() - 1; i >= 0; i--) {
+            params[i] = operandStack.pop();
+        }
+
+        // Сохранить параметры как локальные переменные
+        for (int i = 0; i < params.length; i++) {
+            frame.setLocal(i, params[i]);
+        }
+
+        callStack.push(frame);
+
+        // Перейти к началу функции
+        ip = func.startAddress();
+    }
+
+    /**
+     * Вернуться из функции
+     */
+    private void returnFromFunction() {
+        if (callStack.isEmpty()) {
+            throw new VMException("Call stack underflow - return without call");
+        }
+
+        CallFrame frame = callStack.pop();
+        ip = frame.returnAddress();
+    }
+
+    /**
+     * Получить текущий фрейм вызова
+     */
+    private CallFrame getCurrentFrame() {
+        // Если в функции - вернуть фрейм функции, иначе глобальный
+        if (callStack.isEmpty()) {
+            return globalFrame;
+        }
+        return callStack.peek();
+    }
+
+    /**
+     * Бинарная целочисленная операция
+     */
+    private void binaryIntOp(IntBinaryOp op) {
+        int b = popInt();
+        int a = popInt();
+        operandStack.push(op.apply(a, b));
+    }
+
+    /**
+     * Бинарная числовая операция (поддерживает int и long)
+     */
+    private void binaryNumericOp(NumericBinaryOp op) {
+        Object b = operandStack.pop();
+        Object a = operandStack.pop();
+        
+        // Проверка типов - должны быть Integer или Long
+        if (!(a instanceof Integer || a instanceof Long)) {
+            throw new VMException("Type error: expected numeric type, got " + a.getClass().getSimpleName());
+        }
+        if (!(b instanceof Integer || b instanceof Long)) {
+            throw new VMException("Type error: expected numeric type, got " + b.getClass().getSimpleName());
+        }
+        
+        operandStack.push(op.apply(a, b));
+    }
+
+    /**
+     * Конвертировать в long
+     */
+    private long toLong(Object obj) {
+        if (obj instanceof Long) {
+            return (Long) obj;
+        } else if (obj instanceof Integer) {
+            return ((Integer) obj).longValue();
+        }
+        throw new VMException("Cannot convert to long: " + obj.getClass().getSimpleName());
+    }
+
+    /**
+     * Операция сравнения целых чисел
+     */
+    private void compareIntOp(IntCompareOp op) {
+        int b = popInt();
+        int a = popInt();
+        operandStack.push(op.compare(a, b));
+    }
+
+    /**
+     * Операция сравнения числовых значений (поддерживает int и long)
+     */
+    private void compareNumericOp(NumericCompareOp op) {
+        Object bObj = operandStack.pop();
+        Object aObj = operandStack.pop();
+        
+        if (aObj instanceof Long || bObj instanceof Long) {
+            long a = toLong(aObj);
+            long b = toLong(bObj);
+            operandStack.push(op.compare(a, b));
+        } else {
+            int a = (Integer) aObj;
+            int b = (Integer) bObj;
+            operandStack.push(op.compare(a, b));
+        }
+    }
+
+    /**
+     * Операция сравнения объектов
+     */
+    private void compareOp(ObjectCompareOp op) {
+        Object b = operandStack.pop();
+        Object a = operandStack.pop();
+        operandStack.push(op.compare(a, b));
+    }
+
+    /**
+     * Снять целое число со стека
+     */
+    private int popInt() {
+        Object value = operandStack.pop();
+        if (!(value instanceof Integer)) {
+            throw new VMException("Type error: expected int, got " + value.getClass().getSimpleName());
+        }
+        return (Integer) value;
+    }
+
+    /**
+     * Снять long число со стека
+     */
+    private long popLong() {
+        Object value = operandStack.pop();
+        if (!(value instanceof Long)) {
+            throw new VMException("Type error: expected long, got " + value.getClass().getSimpleName());
+        }
+        return (Long) value;
+    }
+
+    /**
+     * Снять строку со стека
+     */
+    private String popString() {
+        Object value = operandStack.pop();
+        if (!(value instanceof String)) {
+            throw new VMException("Type error: expected string, got " + value.getClass().getSimpleName());
+        }
+        return (String) value;
+    }
+
+    /**
+     * Снять boolean со стека
+     */
+    private boolean popBool() {
+        Object value = operandStack.pop();
+        if (!(value instanceof Boolean)) {
+            throw new VMException("Type error: expected boolean, got " + value.getClass().getSimpleName());
+        }
+        return (Boolean) value;
+    }
+
+    // === Функциональные интерфейсы ===
+
+    @FunctionalInterface
+    private interface IntBinaryOp {
+        int apply(int a, int b);
+    }
+
+    @FunctionalInterface
+    private interface NumericBinaryOp {
+        Object apply(Object a, Object b);
+    }
+
+    @FunctionalInterface
+    private interface IntCompareOp {
+        boolean compare(int a, int b);
+    }
+
+    @FunctionalInterface
+    private interface NumericCompareOp {
+        boolean compare(long a, long b);
+    }
+
+    @FunctionalInterface
+    private interface ObjectCompareOp {
+        boolean compare(Object a, Object b);
+    }
+}

@@ -46,7 +46,8 @@ public class CompilerTest {
         Bytecode bytecode = compile("42;");
         assertNotNull(bytecode);
         assertFalse(bytecode.getInstructions().isEmpty());
-        assertEquals(Opcode.LDC_INT, bytecode.getInstructions().getFirst().getOpcode());
+        // Первая инструкция - JMP (прыжок через функции), вторая - LDC_INT
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_INT));
     }
 
     @Test

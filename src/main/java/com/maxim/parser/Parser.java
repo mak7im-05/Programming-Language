@@ -30,6 +30,10 @@ public class Parser {
     private static final TokenType[] TYPE_TOKENS = {
             TokenType.INT, TokenType.LONG, TokenType.STRING, TokenType.BOOL
     };
+    
+    private static final TokenType[] RETURN_TYPE_TOKENS = {
+            TokenType.INT, TokenType.LONG, TokenType.STRING, TokenType.BOOL, TokenType.VOID
+    };
 
     private static final class ErrorMessages {
         static final String EXPECT_EXPRESSION = "Expect expression.";
@@ -195,14 +199,28 @@ public class Parser {
      * @return AST-узел декларации или null при ошибке
      */
     private ASTNode parseDeclaration() {
-        try {
-            if (checkType()) {
-                var typeToken = advance();
-                if (check(TokenType.IDENTIFIER) && peekNext().tokenType() == TokenType.LPAREN) {
+        if (checkReturnType()) {
+            var typeToken = advance();
+            if (check(TokenType.IDENTIFIER) && peekNext().tokenType() == TokenType.LPAREN) {
+                try {
                     return parseFunction(typeToken);
+                } catch (ParserException e) {
+                    synchronize();
+                    return null;
                 }
-                return parseVarDecl(typeToken);
             }
+            // void можно использовать только для функций
+            if (typeToken.tokenType() == TokenType.VOID) {
+                throw error(typeToken, "Cannot declare variable with type 'void'.");
+            }
+            try {
+                return parseVarDecl(typeToken);
+            } catch (ParserException e) {
+                synchronize();
+                return null;
+            }
+        }
+        try {
             return parseStatement();
         } catch (ParserException e) {
             synchronize();
@@ -505,6 +523,15 @@ public class Parser {
      */
     public boolean checkType() {
         return check(TYPE_TOKENS);
+    }
+    
+    /**
+     * Проверяет, является ли текущий токен типом возврата функции (int, long, string, bool, void).
+     *
+     * @return true, если текущий токен — тип возврата
+     */
+    public boolean checkReturnType() {
+        return check(RETURN_TYPE_TOKENS);
     }
 
     /**

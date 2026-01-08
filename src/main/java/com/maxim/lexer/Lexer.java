@@ -158,7 +158,13 @@ public class Lexer {
         while (isDigit(peek())) {
             advance();
         }
-        addToken(TokenType.NUMBER);
+
+        if (peek() == 'L') {
+            advance();
+            addToken(TokenType.LONG_LITERAL);
+        } else {
+            addToken(TokenType.NUMBER);
+        }
     }
 
     private void identifier() {

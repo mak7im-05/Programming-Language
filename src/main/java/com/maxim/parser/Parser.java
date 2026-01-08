@@ -28,7 +28,7 @@ import java.util.Map;
 public class Parser {
     
     private static final TokenType[] TYPE_TOKENS = {
-            TokenType.INT, TokenType.STRING, TokenType.BOOL
+            TokenType.INT, TokenType.LONG, TokenType.STRING, TokenType.BOOL
     };
 
     private static final class ErrorMessages {
@@ -87,6 +87,7 @@ public class Parser {
     private void registerPrefixParselets() {
         var literalParser = new LiteralParser();
         registerPrefix(TokenType.NUMBER, literalParser);
+        registerPrefix(TokenType.LONG_LITERAL, literalParser);
         registerPrefix(TokenType.TRUE, literalParser);
         registerPrefix(TokenType.FALSE, literalParser);
 
@@ -612,7 +613,7 @@ public class Parser {
         while (!isAtEnd()) {
             if (previous().tokenType() == TokenType.SEMICOLON) return;
             switch (peek().tokenType()) {
-                case INT, STRING, BOOL, IF, WHILE, FOR, RETURN -> {
+                case INT, STRING, LONG, WHILE, FOR, BOOL, IF, RETURN -> {
                     return;
                 }
             }

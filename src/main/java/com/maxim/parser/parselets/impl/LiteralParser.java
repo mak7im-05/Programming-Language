@@ -14,6 +14,10 @@ public class LiteralParser implements PrefixParser {
     public ExpressionNode parse(Parser parser, Token token) {
         return switch (token.tokenType()) {
             case NUMBER -> new LiteralNode(Integer.parseInt(token.text()));
+            case LONG_LITERAL -> {
+                String text = token.text();
+                yield new LiteralNode(Long.parseLong(text.substring(0, text.length() - 1)));
+            }
             case TRUE -> new LiteralNode(true);
             case FALSE -> new LiteralNode(false);
             default -> throw new IllegalStateException("Unexpected literal token: " + token.tokenType());

@@ -20,6 +20,7 @@ public class LiteralParser implements PrefixParser {
             }
             case TRUE -> new LiteralNode(true);
             case FALSE -> new LiteralNode(false);
+            case STRING_LITERAL -> new LiteralNode(token.text());
             default -> throw new IllegalStateException("Unexpected literal token: " + token.tokenType());
         };
     }

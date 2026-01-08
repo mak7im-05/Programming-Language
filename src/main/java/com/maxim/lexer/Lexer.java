@@ -149,7 +149,7 @@ public class Lexer {
         advance();
         start++;
         current--;
-        addToken(TokenType.STRING);
+        addToken(TokenType.STRING_LITERAL);
         start--;
         current++;
     }

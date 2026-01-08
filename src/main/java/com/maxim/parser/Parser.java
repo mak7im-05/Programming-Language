@@ -91,6 +91,7 @@ public class Parser {
     private void registerPrefixParselets() {
         var literalParser = new LiteralParser();
         registerPrefix(TokenType.NUMBER, literalParser);
+        registerPrefix(TokenType.STRING_LITERAL, literalParser);
         registerPrefix(TokenType.LONG_LITERAL, literalParser);
         registerPrefix(TokenType.TRUE, literalParser);
         registerPrefix(TokenType.FALSE, literalParser);

@@ -314,4 +314,15 @@ public class LexerTest {
         assertEquals("i", tokens.get(3).text());
         assertEquals("10", tokens.get(9).text());
     }
+
+    @Test
+    void testVoidKeyword() {
+        Lexer lexer = new Lexer("void printNumber(int x) { return; }");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(TokenType.VOID, tokens.get(0).tokenType());
+        assertEquals("void", tokens.get(0).text());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(1).tokenType());
+        assertEquals("printNumber", tokens.get(1).text());
+    }
 }

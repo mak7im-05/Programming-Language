@@ -13,6 +13,7 @@ public enum TokenType {
     INT("int"),
     BOOL("boolean"),
     LONG("long"),
+    VOID("void"),
     IF("if"),
     ELSE("else"),
     WHILE("while"),

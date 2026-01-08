@@ -577,4 +577,32 @@ public class ParserTest {
         assertInstanceOf(WhileNode.class, forNode.getBody().getStatements().getFirst());
     }
 
+    @Test
+    void testVoidFunctionDeclaration() {
+        String code = """
+                void printNumber(int x) {
+                    return;
+                }
+                """;
+        Parser parser = parserFromSource(code);
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ASTNode node = program.declaration().getFirst();
+        assertInstanceOf(FunctionNode.class, node);
+
+        FunctionNode func = (FunctionNode) node;
+        assertEquals("printNumber", func.getName());
+        assertEquals("void", func.getReturnType());
+        assertEquals(1, func.getParams().size());
+    }
+
+    @Test
+    void testVoidVariableDeclarationShouldFail() {
+        String code = "void x = 5;";
+        Parser parser = parserFromSource(code);
+        
+        assertThrows(Exception.class, parser::parseProgram);
+    }
+
 }

@@ -10,4 +10,12 @@ public class UnaryNode extends ExpressionNode {
         this.operator = operator;
         this.operand = operand;
     }
+
+    public Token getOperator() {
+        return operator;
+    }
+
+    public ExpressionNode getOperand() {
+        return operand;
+    }
 }

@@ -201,7 +201,7 @@ public class LexerTest {
         List<Token> tokens = lexer.getTokens();
 
         assertEquals(2, tokens.size());
-        assertEquals(TokenType.STRING, tokens.get(0).tokenType());
+        assertEquals(TokenType.STRING_LITERAL, tokens.get(0).tokenType());
         assertEquals("Hello, world!", tokens.get(0).text());
         assertEquals(TokenType.EOF, tokens.get(1).tokenType());
     }

@@ -5,14 +5,15 @@ public enum TokenType {
     IDENTIFIER,
     NUMBER,
     LONG_LITERAL,  // числа с суффиксом L (например, 123L)
-    STRING,
+    STRING_LITERAL,
     TRUE("true"),
     FALSE("false"),
 
     // ключевые слова
     INT("int"),
-    BOOL("boolean"),
     LONG("long"),
+    BOOL("boolean"),
+    STRING("string"),
     IF("if"),
     ELSE("else"),
     RETURN("return"),
@@ -40,8 +41,11 @@ public enum TokenType {
     RPAREN,
     LBRACE,
     RBRACE,
+    LBRACKET,
+    RBRACKET,
     COMMA,
     SEMICOLON,
+    DOT,
 
     // конец файла
     EOF;

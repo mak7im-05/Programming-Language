@@ -388,4 +388,180 @@ public class ParserTest {
         assertEquals(999L, literal.getValue());
         assertInstanceOf(Long.class, literal.getValue());
     }
+
+    @Test
+    void testArrayLiteral() {
+        Parser parser = parserFromSource("[1, 2, 3];");
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        assertInstanceOf(ArrayLiteralNode.class, stmt.getExpression());
+
+        ArrayLiteralNode arr = (ArrayLiteralNode) stmt.getExpression();
+        assertEquals(3, arr.getElements().size());
+
+        assertEquals(1, ((LiteralNode) arr.getElements().get(0)).getValue());
+        assertEquals(2, ((LiteralNode) arr.getElements().get(1)).getValue());
+        assertEquals(3, ((LiteralNode) arr.getElements().get(2)).getValue());
+    }
+
+    @Test
+    void testEmptyArrayLiteral() {
+        Parser parser = parserFromSource("[];");
+        ProgramNode program = parser.parseProgram();
+
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        ArrayLiteralNode arr = (ArrayLiteralNode) stmt.getExpression();
+        assertEquals(0, arr.getElements().size());
+    }
+
+    @Test
+    void testArrayAccess() {
+        Parser parser = parserFromSource("arr[0];");
+        ProgramNode program = parser.parseProgram();
+
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        assertInstanceOf(ArrayAccessNode.class, stmt.getExpression());
+
+        ArrayAccessNode access = (ArrayAccessNode) stmt.getExpression();
+        assertInstanceOf(IdentifierNode.class, access.getArray());
+        assertEquals("arr", ((IdentifierNode) access.getArray()).getIdentifier());
+
+        assertInstanceOf(LiteralNode.class, access.getIndex());
+        assertEquals(0, ((LiteralNode) access.getIndex()).getValue());
+    }
+
+    @Test
+    void testNestedArrayAccess() {
+        Parser parser = parserFromSource("arr[arr[0]];");
+        ProgramNode program = parser.parseProgram();
+
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        ArrayAccessNode outer = (ArrayAccessNode) stmt.getExpression();
+
+        assertInstanceOf(ArrayAccessNode.class, outer.getIndex());
+        ArrayAccessNode inner = (ArrayAccessNode) outer.getIndex();
+        assertEquals("arr", ((IdentifierNode) inner.getArray()).getIdentifier());
+    }
+
+    @Test
+    void testMemberAccess() {
+        Parser parser = parserFromSource("arr.length;");
+        ProgramNode program = parser.parseProgram();
+
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        assertInstanceOf(MemberAccessNode.class, stmt.getExpression());
+
+        MemberAccessNode member = (MemberAccessNode) stmt.getExpression();
+        assertEquals("arr", ((IdentifierNode) member.getObject()).getIdentifier());
+        assertEquals("length", member.getMember());
+    }
+
+    @Test
+    void testArrayTypeDeclaration() {
+        Parser parser = parserFromSource("int[] arr = [1, 2];");
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+
+        assertEquals("int[]", var.getType());
+        assertEquals("arr", var.getName());
+        assertInstanceOf(ArrayLiteralNode.class, var.getInitializer());
+
+        ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
+        assertEquals(2, arr.getElements().size());
+    }
+
+    @Test
+    void testArrayAccessInExpression() {
+        Parser parser = parserFromSource("int x = arr[0] + arr[1];");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertInstanceOf(BinaryNode.class, var.getInitializer());
+
+        BinaryNode binary = (BinaryNode) var.getInitializer();
+        assertInstanceOf(ArrayAccessNode.class, binary.getLeft());
+        assertInstanceOf(ArrayAccessNode.class, binary.getRight());
+    }
+
+    @Test
+    void testBooleanArrayDeclaration() {
+        Parser parser = parserFromSource("boolean[] flags = [true, false];");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("boolean[]", var.getType());
+        assertEquals("flags", var.getName());
+
+        ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
+        assertEquals(2, arr.getElements().size());
+        assertEquals(true, ((LiteralNode) arr.getElements().get(0)).getValue());
+        assertEquals(false, ((LiteralNode) arr.getElements().get(1)).getValue());
+    }
+
+    @Test
+    void testStringArrayDeclaration() {
+        Parser parser = parserFromSource("string[] names;");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("string[]", var.getType());
+        assertEquals("names", var.getName());
+    }
+
+    @Test
+    void testStringArrayWithInitializer() {
+        Parser parser = parserFromSource("string[] names = [\"Artme\", \"Semen\"];");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("string[]", var.getType());
+        assertEquals("names", var.getName());
+
+        ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
+        assertEquals(2, arr.getElements().size());
+        assertEquals("Artme", ((LiteralNode) arr.getElements().get(0)).getValue());
+        assertEquals("Semen", ((LiteralNode) arr.getElements().get(1)).getValue());
+    }
+
+    @Test
+    void testStringLiteral() {
+        Parser parser = parserFromSource("string s = \"hello\";");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("string", var.getType());
+        LiteralNode literal = (LiteralNode) var.getInitializer();
+        assertEquals("hello", literal.getValue());
+    }
+
+    @Test
+    void testLongLiteral() {
+        Parser parser = parserFromSource("long x = 123L;");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("long", var.getType());
+        LiteralNode literal = (LiteralNode) var.getInitializer();
+        assertEquals(123L, literal.getValue());
+    }
+
+    @Test
+    void testLongArrayDeclaration() {
+        Parser parser = parserFromSource("long[] nums = [1L, 2L, 3L];");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("long[]", var.getType());
+        assertEquals("nums", var.getName());
+
+        ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
+        assertEquals(3, arr.getElements().size());
+        assertEquals(1L, ((LiteralNode) arr.getElements().get(0)).getValue());
+        assertEquals(2L, ((LiteralNode) arr.getElements().get(1)).getValue());
+        assertEquals(3L, ((LiteralNode) arr.getElements().get(2)).getValue());
+    }
 }

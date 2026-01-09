@@ -318,6 +318,8 @@ public class Compiler {
             compileUnary(unary);
         } else if (expr instanceof CallNode call) {
             compileCall(call);
+        } else if (expr instanceof AssignmentNode assignment) {
+            compileAssignment(assignment);
         }
     }
 
@@ -357,22 +359,7 @@ public class Compiler {
     private void compileBinary(BinaryNode binary) {
         TokenType type = binary.getOperator().tokenType();
         
-        // Присваивание обрабатывается особо
-        if (type == TokenType.ASSIGN) {
-            // Правая часть должна быть значение
-            compileExpression(binary.getRight());
-            
-            // Левая часть должна быть идентификатор
-            if (!(binary.getLeft() instanceof IdentifierNode identifier)) {
-                throw new CompilationException("Invalid assignment target.");
-            }
-
-            int index = getVariable(identifier.getIdentifier());
-            bytecode.emit(Instruction.store(index));
-            return;
-        }
-        
-        // Остальные бинарные операции
+        // Все бинарные операции
         compileExpression(binary.getLeft());
         compileExpression(binary.getRight());
 
@@ -392,6 +379,22 @@ public class Compiler {
             case OR -> bytecode.emit(Opcode.OR);
             default -> throw new CompilationException("Unknown binary operator: " + type);
         }
+    }
+
+    /**
+     * Скомпилировать присваивание
+     */
+    private void compileAssignment(AssignmentNode assignment) {
+        // Правая часть - значение
+        compileExpression(assignment.getValue());
+        
+        // Левая часть должна быть идентификатор (или доступ к массиву, но это пока не поддерживается)
+        if (!(assignment.getTarget() instanceof IdentifierNode identifier)) {
+            throw new CompilationException("Invalid assignment target. Array element assignment not yet supported in compiler.");
+        }
+
+        int index = getVariable(identifier.getIdentifier());
+        bytecode.emit(Instruction.store(index));
     }
 
     /**

@@ -287,6 +287,9 @@ public class LexerTest {
         assertEquals(TokenType.NUMBER, tokens.get(10).tokenType());
         assertEquals(TokenType.RBRACKET, tokens.get(11).tokenType());
         assertEquals(TokenType.SEMICOLON, tokens.get(12).tokenType());
+    }
+
+    @Test
     void testWhileLoop() {
         Lexer lexer = new Lexer("while (x > 0) { x = x - 1; }");
         List<Token> tokens = lexer.getTokens();

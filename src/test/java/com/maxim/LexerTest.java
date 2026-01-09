@@ -287,5 +287,83 @@ public class LexerTest {
         assertEquals(TokenType.NUMBER, tokens.get(10).tokenType());
         assertEquals(TokenType.RBRACKET, tokens.get(11).tokenType());
         assertEquals(TokenType.SEMICOLON, tokens.get(12).tokenType());
+    void testWhileLoop() {
+        Lexer lexer = new Lexer("while (x > 0) { x = x - 1; }");
+        List<Token> tokens = lexer.getTokens();
+
+        List<TokenType> types = tokens.stream()
+                .map(Token::tokenType)
+                .toList();
+
+        assertEquals(List.of(
+                TokenType.WHILE,
+                TokenType.LPAREN,
+                TokenType.IDENTIFIER,    // x
+                TokenType.GREATER,
+                TokenType.NUMBER,        // 0
+                TokenType.RPAREN,
+                TokenType.LBRACE,
+                TokenType.IDENTIFIER,    // x
+                TokenType.ASSIGN,
+                TokenType.IDENTIFIER,    // x
+                TokenType.MINUS,
+                TokenType.NUMBER,        // 1
+                TokenType.SEMICOLON,
+                TokenType.RBRACE,
+                TokenType.EOF
+        ), types);
+
+        assertEquals("while", tokens.get(0).text());
+        assertEquals("x", tokens.get(2).text());
+        assertEquals("0", tokens.get(4).text());
+    }
+
+    @Test
+    void testForLoop() {
+        Lexer lexer = new Lexer("for (int i = 0; i < 10; i = i + 1) { }");
+        List<Token> tokens = lexer.getTokens();
+
+        List<TokenType> types = tokens.stream()
+                .map(Token::tokenType)
+                .toList();
+
+        assertEquals(List.of(
+                TokenType.FOR,
+                TokenType.LPAREN,
+                TokenType.INT,
+                TokenType.IDENTIFIER,    // i
+                TokenType.ASSIGN,
+                TokenType.NUMBER,        // 0
+                TokenType.SEMICOLON,
+                TokenType.IDENTIFIER,    // i
+                TokenType.LESS,
+                TokenType.NUMBER,        // 10
+                TokenType.SEMICOLON,
+                TokenType.IDENTIFIER,    // i
+                TokenType.ASSIGN,
+                TokenType.IDENTIFIER,    // i
+                TokenType.PLUS,
+                TokenType.NUMBER,        // 1
+                TokenType.RPAREN,
+                TokenType.LBRACE,
+                TokenType.RBRACE,
+                TokenType.EOF
+        ), types);
+
+        assertEquals("for", tokens.get(0).text());
+        assertEquals("int", tokens.get(2).text());
+        assertEquals("i", tokens.get(3).text());
+        assertEquals("10", tokens.get(9).text());
+    }
+
+    @Test
+    void testVoidKeyword() {
+        Lexer lexer = new Lexer("void printNumber(int x) { return; }");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(TokenType.VOID, tokens.get(0).tokenType());
+        assertEquals("void", tokens.get(0).text());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(1).tokenType());
+        assertEquals("printNumber", tokens.get(1).text());
     }
 }

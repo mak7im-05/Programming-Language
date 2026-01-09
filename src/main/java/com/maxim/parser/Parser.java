@@ -9,6 +9,7 @@ import com.maxim.parser.parselets.PrefixParser;
 import com.maxim.parser.parselets.StatementParser;
 import com.maxim.parser.parselets.impl.ArrayAccessParser;
 import com.maxim.parser.parselets.impl.ArrayLiteralParser;
+import com.maxim.parser.parselets.impl.AssignmentParser;
 import com.maxim.parser.parselets.impl.BinaryOperatorParser;
 import com.maxim.parser.parselets.impl.CallParser;
 import com.maxim.parser.parselets.impl.GroupParser;
@@ -32,6 +33,10 @@ public class Parser {
     private static final TokenType[] TYPE_TOKENS = {
             TokenType.INT, TokenType.LONG, TokenType.STRING, TokenType.BOOL
     };
+    
+    private static final TokenType[] RETURN_TYPE_TOKENS = {
+            TokenType.INT, TokenType.LONG, TokenType.STRING, TokenType.BOOL, TokenType.VOID
+    };
 
     private static final class ErrorMessages {
         static final String EXPECT_EXPRESSION = "Expect expression.";
@@ -45,9 +50,15 @@ public class Parser {
         static final String EXPECT_PARAM_NAME = "Expect parameter name.";
         static final String EXPECT_LPAREN_AFTER_FUNC = "Expect '(' after function name.";
         static final String EXPECT_LPAREN_AFTER_IF = "Expect '(' after 'if'.";
+        static final String EXPECT_LPAREN_AFTER_WHILE = "Expect '(' after 'while'.";
+        static final String EXPECT_LPAREN_AFTER_FOR = "Expect '(' after 'for'.";
         static final String EXPECT_RPAREN_AFTER_PARAMS = "Expect ')' after parameters.";
         static final String EXPECT_RPAREN_AFTER_CONDITION = "Expect ')' after if condition.";
+        static final String EXPECT_RPAREN_AFTER_WHILE = "Expect ')' after while condition.";
+        static final String EXPECT_RPAREN_AFTER_FOR = "Expect ')' after for clauses.";
         static final String EXPECT_RPAREN_AFTER_ARGS = "Expect ')' after arguments.";
+        static final String EXPECT_SEMICOLON_AFTER_FOR_INIT = "Expect ';' after for loop initializer.";
+        static final String EXPECT_SEMICOLON_AFTER_FOR_CONDITION = "Expect ';' after for loop condition.";
         static final String EXPECT_LBRACE = "Expect '{' to start block.";
         static final String EXPECT_RBRACE = "Expect '}' after block.";
         static final String UNEXPECTED_DECLARATION = "Unexpected declaration inside block.";
@@ -83,6 +94,7 @@ public class Parser {
     private void registerPrefixParselets() {
         var literalParser = new LiteralParser();
         registerPrefix(TokenType.NUMBER, literalParser);
+        registerPrefix(TokenType.STRING_LITERAL, literalParser);
         registerPrefix(TokenType.LONG_LITERAL, literalParser);
         registerPrefix(TokenType.STRING_LITERAL, literalParser);
         registerPrefix(TokenType.TRUE, literalParser);
@@ -98,6 +110,9 @@ public class Parser {
     }
 
     private void registerInfixParselets() {
+        // Оператор присваивания
+        registerInfix(TokenType.ASSIGN, new AssignmentParser());
+
         // Арифметические операторы
         registerBinaryOperators(Precedence.TERM, TokenType.PLUS, TokenType.MINUS);
         registerBinaryOperators(Precedence.FACTOR, TokenType.STAR, TokenType.SLASH, TokenType.PERCENT);
@@ -121,6 +136,8 @@ public class Parser {
 
     private void registerStatementParselets() {
         registerStatement(TokenType.IF, Parser::parseIfStmt);
+        registerStatement(TokenType.WHILE, Parser::parseWhileStmt);
+        registerStatement(TokenType.FOR, Parser::parseForStmt);
         registerStatement(TokenType.RETURN, Parser::parseReturnStmt);
     }
 
@@ -192,14 +209,28 @@ public class Parser {
      * @return AST-узел декларации или null при ошибке
      */
     private ASTNode parseDeclaration() {
-        try {
-            if (checkType()) {
-                String typeString = parseTypeString();
-                if (check(TokenType.IDENTIFIER) && peekNext().tokenType() == TokenType.LPAREN) {
-                    return parseFunction(typeString);
+        if (checkReturnType()) {
+            var typeToken = advance();
+            if (check(TokenType.IDENTIFIER) && peekNext().tokenType() == TokenType.LPAREN) {
+                try {
+                    return parseFunction(typeToken);
+                } catch (ParserException e) {
+                    synchronize();
+                    return null;
                 }
-                return parseVarDecl(typeString);
             }
+            // void можно использовать только для функций
+            if (typeToken.tokenType() == TokenType.VOID) {
+                throw error(typeToken, "Cannot declare variable with type 'void'.");
+            }
+            try {
+                return parseVarDecl(typeToken);
+            } catch (ParserException e) {
+                synchronize();
+                return null;
+            }
+        }
+        try {
             return parseStatement();
         } catch (ParserException e) {
             synchronize();
@@ -355,6 +386,76 @@ public class Parser {
     }
 
     /**
+     * Парсит цикл while.
+     * Формат: while (condition) { body }
+     *
+     * @return AST-узел цикла while
+     */
+    public WhileNode parseWhileStmt() {
+        consume(TokenType.LPAREN, ErrorMessages.EXPECT_LPAREN_AFTER_WHILE);
+        ExpressionNode condition = parseExpression();
+        consume(TokenType.RPAREN, ErrorMessages.EXPECT_RPAREN_AFTER_WHILE);
+        BlockNode body = parseBlock();
+        return new WhileNode(condition, body);
+    }
+
+    /**
+     * Парсит цикл for.
+     * Формат: for (initializer; condition; increment) { body }
+     *
+     * @return AST-узел цикла for
+     */
+    public ForNode parseForStmt() {
+        consume(TokenType.LPAREN, ErrorMessages.EXPECT_LPAREN_AFTER_FOR);
+
+        ASTNode initializer = null;
+        if (match(TokenType.SEMICOLON)) {
+            initializer = null;
+        } else if (checkType()) {
+            Token typeToken = advance();
+            initializer = parseVarDeclWithoutSemicolon(typeToken);
+            consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_FOR_INIT);
+        } else {
+            ExpressionNode expr = parseExpression();
+            consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_FOR_INIT);
+            initializer = new ExpressionStatementNode(expr);
+        }
+
+        ExpressionNode condition = null;
+        if (!check(TokenType.SEMICOLON)) {
+            condition = parseExpression();
+        }
+        consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_FOR_CONDITION);
+
+        ExpressionNode increment = null;
+        if (!check(TokenType.RPAREN)) {
+            increment = parseExpression();
+        }
+        consume(TokenType.RPAREN, ErrorMessages.EXPECT_RPAREN_AFTER_FOR);
+
+        BlockNode body = parseBlock();
+
+        return new ForNode(initializer, condition, increment, body);
+    }
+
+    /**
+     * Парсит объявление переменной без точки с запятой.
+     * Используется в инициализаторе цикла for.
+     * Формат: type name [= expression]
+     *
+     * @param typeToken токен типа переменной
+     * @return AST-узел объявления переменной
+     */
+    private VariableNode parseVarDeclWithoutSemicolon(Token typeToken) {
+        Token name = consume(TokenType.IDENTIFIER, ErrorMessages.EXPECT_VAR_NAME);
+        ExpressionNode initializer = null;
+        if (match(TokenType.ASSIGN)) {
+            initializer = parseExpression();
+        }
+        return new VariableNode(typeToken.text(), name.text(), initializer);
+    }
+
+    /**
      * Парсит expression statement — выражение, используемое как инструкция.
      * Формат: expression; или assignment: arr[0] = value;
      *
@@ -459,6 +560,15 @@ public class Parser {
      */
     public boolean checkType() {
         return check(TYPE_TOKENS);
+    }
+    
+    /**
+     * Проверяет, является ли текущий токен типом возврата функции (int, long, string, bool, void).
+     *
+     * @return true, если текущий токен — тип возврата
+     */
+    public boolean checkReturnType() {
+        return check(RETURN_TYPE_TOKENS);
     }
 
     /**
@@ -567,7 +677,7 @@ public class Parser {
         while (!isAtEnd()) {
             if (previous().tokenType() == TokenType.SEMICOLON) return;
             switch (peek().tokenType()) {
-                case INT, STRING, LONG, BOOL, IF, RETURN -> {
+                case INT, STRING, LONG, WHILE, FOR, BOOL, IF, RETURN -> {
                     return;
                 }
             }

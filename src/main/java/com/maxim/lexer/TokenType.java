@@ -9,6 +9,7 @@ public enum TokenType {
     LONG_LITERAL,  // числа с суффиксом L (например, 123L)
     TRUE("true"),
     FALSE("false"),
+    NULL("null"),
 
     // ключевые слова
     INT("int"),

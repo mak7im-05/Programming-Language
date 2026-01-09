@@ -7,7 +7,7 @@ import com.maxim.parser.ast.ExpressionNode;
 import com.maxim.parser.ast.LiteralNode;
 
 /**
- * Парсит литералы: числа, строки, true, false.
+ * Парсит литералы: числа, строки, true, false, null.
  */
 public class LiteralParser implements PrefixParser {
     @Override
@@ -21,6 +21,7 @@ public class LiteralParser implements PrefixParser {
             }
             case TRUE -> new LiteralNode(true);
             case FALSE -> new LiteralNode(false);
+            case NULL -> new LiteralNode(null);
             default -> throw new IllegalStateException("Unexpected literal token: " + token.tokenType());
         };
     }

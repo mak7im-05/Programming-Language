@@ -52,14 +52,21 @@ public enum Opcode {
 
     // Встроенные функции
     PRINT(30),           // Универсальная печать (определяет тип автоматически)
+    PRINT_INT(31),       // Вывести целое число
+    PRINT_LONG(32),      // Вывести long число
+    PRINT_STRING(33),    // Вывести строку
+    PRINT_BOOL(34),      // Вывести boolean
 
     // Работа с массивами
-    NEW_ARRAY(32),       // NEW_ARRAY <size(2 bytes)> - создать новый массив заданного размера
-    ARRAY_LOAD(33),      // ARRAY_LOAD - загрузить элемент массива (стек: array, index -> value)
-    ARRAY_STORE(34),     // ARRAY_STORE - сохранить элемент массива (стек: array, index, value -> )
-    ARRAY_LENGTH(35),    // ARRAY_LENGTH - получить длину массива (стек: array -> length)
+    NEW_ARRAY(35),       // NEW_ARRAY <size(2 bytes)> - создать новый массив заданного размера
+    ARRAY_LOAD(36),      // ARRAY_LOAD - загрузить элемент массива (стек: array, index -> value)
+    ARRAY_STORE(37),     // ARRAY_STORE - сохранить элемент массива (стек: array, index, value -> )
+    ARRAY_LENGTH(38),    // ARRAY_LENGTH - получить длину массива (стек: array -> length)
 
-    HALT(36);            // Остановить выполнение
+    // Разное
+    NOP(39),             // No operation
+
+    HALT(40);            // Остановить выполнение
 
     public final int code;
 

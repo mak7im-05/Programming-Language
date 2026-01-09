@@ -6,6 +6,8 @@ import com.maxim.bytecode.Instruction;
 import com.maxim.bytecode.Opcode;
 import com.maxim.exception.VMException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Stack;
 
 /**
@@ -20,6 +22,7 @@ public class VirtualMachine {
     private final Stack<Object> operandStack = new Stack<>();
     private final Stack<CallFrame> callStack = new Stack<>();
     private final CallFrame globalFrame; // Глобальный фрейм для переменных вне функций
+    private final Heap heap = new Heap(); // Куча для динамических объектов
     private int ip = 0; // Instruction pointer
 
     public VirtualMachine(Bytecode bytecode) {
@@ -182,10 +185,45 @@ public class VirtualMachine {
             }
 
             // === Работа со стеком ===
-            case POP -> operandStack. pop();
+            case POP -> operandStack.pop();
             case DUP -> {
                 Object value = operandStack.peek();
                 operandStack.push(value);
+            }
+
+            // === Работа с массивами ===
+            case NEW_ARRAY -> {
+                int size = popInt();
+                ArrayObject array = heap.allocate(new ArrayObject(size));
+                operandStack.push(array);
+            }
+            case ARRAY_LOAD -> {
+                int index = popInt();
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                ArrayObject array = (ArrayObject) arrayObj;
+                Object value = array.get(index);
+                operandStack.push(value);
+            }
+            case ARRAY_STORE -> {
+                Object value = operandStack.pop();
+                int index = popInt();
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                ArrayObject array = (ArrayObject) arrayObj;
+                array.set(index, value);
+            }
+            case ARRAY_LENGTH -> {
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                ArrayObject array = (ArrayObject) arrayObj;
+                operandStack.push(array.getLength());
             }
 
             // === Встроенные функции ===
@@ -198,6 +236,11 @@ public class VirtualMachine {
             }
 
             default -> throw new VMException("Unknown opcode: " + opcode);
+        }
+        
+        // Запустить GC если куча слишком большая
+        if (heap.size() >= 20) {
+            runGarbageCollector();
         }
     }
 
@@ -326,6 +369,37 @@ public class VirtualMachine {
     /**
      * Снять целое число со стека
      */
+    
+    /**
+     * Запустить сборщик мусора (Mark-and-Sweep GC)
+     */
+    private void runGarbageCollector() {
+        List<Object> roots = new ArrayList<>();
+        
+        // Собрать корни из operand stack
+        roots.addAll(operandStack);
+        
+        // Собрать корни из всех локальных переменных в call stack
+        for (CallFrame frame : callStack) {
+            for (int i = 0; i < frame.getLocalCount(); i++) {
+                Object local = frame.getLocalUnsafe(i);
+                if (local != null) {
+                    roots.add(local);
+                }
+            }
+        }
+        
+        // Собрать корни из глобального фрейма
+        for (int i = 0; i < globalFrame.getLocalCount(); i++) {
+            Object local = globalFrame.getLocalUnsafe(i);
+            if (local != null) {
+                roots.add(local);
+            }
+        }
+        
+        // Запустить GC
+        heap.collectGarbage(roots);
+    }
     private int popInt() {
         Object value = operandStack.pop();
         if (!(value instanceof Integer)) {

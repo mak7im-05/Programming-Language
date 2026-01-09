@@ -501,8 +501,10 @@ public class Compiler {
         List<LiteralNode> elements = arrayLiteral.getElements();
         int size = elements.size();
         
-        // Создаём массив нужного размера
-        bytecode.emit(Instruction.newArray(size));
+        // Загружаем размер массива на стек
+        bytecode.emit(Instruction.ldcInt(size));
+        // Создаём массив нужного размера (размер берется из стека)
+        bytecode.emit(Opcode.NEW_ARRAY);
         
         // Заполняем элементы массива
         for (int i = 0; i < size; i++) {

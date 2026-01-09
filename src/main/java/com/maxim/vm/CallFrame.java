@@ -36,6 +36,14 @@ public class CallFrame {
         }
         return value;
     }
+    
+    public Object getLocalUnsafe(int index) {
+        // Для GC - возвращать null если не инициализирована
+        if (index < 0 || index >= localVariables.length) {
+            return null;
+        }
+        return localVariables[index];
+    }
 
     public int getLocalCount() {
         return localVariables.length;

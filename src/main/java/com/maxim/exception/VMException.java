@@ -1,4 +1,4 @@
-package com.maxim.vm;
+package com.maxim.exception;
 
 /**
  * Исключение времени выполнения виртуальной машины

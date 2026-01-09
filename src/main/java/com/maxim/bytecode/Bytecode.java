@@ -24,8 +24,8 @@ public class Bytecode {
     /**
      * Добавить инструкцию без параметров
      */
-    public int emit(Opcode opcode) {
-        return emit(new Instruction(opcode));
+    public void emit(Opcode opcode) {
+        emit(new Instruction(opcode));
     }
 
     /**
@@ -164,24 +164,33 @@ public class Bytecode {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== BYTECODE ===\n");
-
-        sb.append("\n--- Functions ---\n");
-        for (int i = 0; i < functions.size(); i++) {
-            FunctionMetadata func = functions.get(i);
-            sb.append(String.format("  [%d] %s\n", i, func));
+        for (int i = 0; i < size(); i++) {
+            var instr = getInstruction(i);
+            sb.append(String.format("%3d: %s\n", i, formatInstruction(instr, this)));
         }
-
-        sb.append("\n--- String Constants ---\n");
-        for (int i = 0; i < stringConstants.size(); i++) {
-            sb.append(String.format("  [%d] \"%s\"\n", i, stringConstants.get(i)));
-        }
-
-        sb.append("\n--- Instructions ---\n");
-        for (int i = 0; i < instructions.size(); i++) {
-            sb.append(String.format("  %04d: %s\n", i, instructions.get(i)));
-        }
-
         return sb.toString();
+    }
+
+    private static String formatInstruction(com.maxim.bytecode.Instruction instr, Bytecode bytecode) {
+        var opcode = instr.getOpcode();
+
+        return switch (opcode) {
+            case LDC_INT -> String.format("LDC_INT %d", instr.getParametersAsInt4());
+            case LDC_LONG -> String.format("LDC_LONG %d", instr.getParametersAsLong8());
+            case LDC_STRING -> String.format("LDC_STRING %d (\"%s\")",
+                    instr.getParametersAsInt2(),
+                    bytecode.getStringConstant(instr.getParametersAsInt2()));
+            case LOAD -> String.format("LOAD %d", instr.getParametersAsInt2());
+            case STORE -> String.format("STORE %d", instr.getParametersAsInt2());
+            case JMP -> String.format("JMP %d", instr.getParametersAsInt2());
+            case JMP_FALSE -> String.format("JMP_FALSE %d", instr.getParametersAsInt2());
+            case JMP_TRUE -> String.format("JMP_TRUE %d", instr.getParametersAsInt2());
+            case CALL -> {
+                int funcIdx = instr.getParametersAsInt2();
+                var func = bytecode.getFunctionByIndex(funcIdx);
+                yield String.format("CALL %d (%s)", funcIdx, func.name());
+            }
+            default -> opcode.toString();
+        };
     }
 }

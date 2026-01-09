@@ -52,14 +52,8 @@ public enum Opcode {
 
     // Встроенные функции
     PRINT(30),           // Универсальная печать (определяет тип автоматически)
-    PRINT_INT(31),       // Вывести целое число
-    PRINT_LONG(32),      // Вывести long число
-    PRINT_STRING(33),    // Вывести строку
-    PRINT_BOOL(34),      // Вывести boolean
 
-    // Разное
-    NOP(35),             // No operation
-    HALT(36);            // Остановить выполнение
+    HALT(31);            // Остановить выполнение
 
     public final int code;
 

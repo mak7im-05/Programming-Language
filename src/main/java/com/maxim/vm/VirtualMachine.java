@@ -4,6 +4,7 @@ import com.maxim.bytecode.Bytecode;
 import com.maxim.bytecode.FunctionMetadata;
 import com.maxim.bytecode.Instruction;
 import com.maxim.bytecode.Opcode;
+import com.maxim.exception.VMException;
 
 import java.util.Stack;
 
@@ -139,7 +140,7 @@ public class VirtualMachine {
             }
 
             // === Операции сравнения ===
-            case EQ -> compareOp((a, b) -> a.equals(b));
+            case EQ -> compareOp(Object::equals);
             case NE -> compareOp((a, b) -> !a.equals(b));
             case LT -> compareNumericOp((a, b) -> a < b);
             case LE -> compareNumericOp((a, b) -> a <= b);
@@ -148,8 +149,7 @@ public class VirtualMachine {
 
             // === Управление потоком ===
             case JMP -> {
-                int offset = instr.getParametersAsInt2();
-                ip = offset;
+                ip = instr.getParametersAsInt2();
             }
             case JMP_FALSE -> {
                 int offset = instr.getParametersAsInt2();
@@ -182,7 +182,7 @@ public class VirtualMachine {
             }
 
             // === Работа со стеком ===
-            case POP -> operandStack.pop();
+            case POP -> operandStack. pop();
             case DUP -> {
                 Object value = operandStack.peek();
                 operandStack.push(value);
@@ -193,25 +193,6 @@ public class VirtualMachine {
                 Object value = operandStack.pop();
                 System.out.println(value);
             }
-            case PRINT_INT -> {
-                int value = popInt();
-                System.out.println(value);
-            }
-            case PRINT_LONG -> {
-                long value = popLong();
-                System.out.println(value);
-            }
-            case PRINT_STRING -> {
-                String value = popString();
-                System.out.println(value);
-            }
-            case PRINT_BOOL -> {
-                boolean value = popBool();
-                System.out.println(value);
-            }
-
-            // === Разное ===
-            case NOP -> {} // No operation
             case HALT -> {
                 ip = bytecode.size(); // Остановить выполнение
             }
@@ -253,7 +234,7 @@ public class VirtualMachine {
         }
 
         CallFrame frame = callStack.pop();
-        ip = frame.returnAddress();
+        ip = frame.getReturnAddress();
     }
 
     /**

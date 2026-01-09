@@ -1,34 +1,36 @@
 package com.maxim.vm;
 
+import com.maxim.exception.VMException;
+
 /**
  * Фрейм вызова функции.
  * Содержит адрес возврата и локальные переменные функции.
  */
 public class CallFrame {
     private final int returnAddress;
-    private final Object[] locals;
+    private final Object[] localVariables;
 
     public CallFrame(int returnAddress, int localCount) {
         this.returnAddress = returnAddress;
-        this.locals = new Object[localCount];
+        this.localVariables = new Object[localCount];
     }
 
-    public int returnAddress() {
+    public int getReturnAddress() {
         return returnAddress;
     }
 
     public void setLocal(int index, Object value) {
-        if (index < 0 || index >= locals.length) {
+        if (index < 0 || index >= localVariables.length) {
             throw new VMException("Local variable index out of bounds: " + index);
         }
-        locals[index] = value;
+        localVariables[index] = value;
     }
 
     public Object getLocal(int index) {
-        if (index < 0 || index >= locals.length) {
+        if (index < 0 || index >= localVariables.length) {
             throw new VMException("Local variable index out of bounds: " + index);
         }
-        Object value = locals[index];
+        Object value = localVariables[index];
         if (value == null) {
             throw new VMException("Uninitialized local variable at index: " + index);
         }
@@ -36,6 +38,6 @@ public class CallFrame {
     }
 
     public int getLocalCount() {
-        return locals.length;
+        return localVariables.length;
     }
 }

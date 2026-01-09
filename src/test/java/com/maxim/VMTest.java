@@ -4,7 +4,7 @@ import com.maxim.bytecode.Bytecode;
 import com.maxim.bytecode.Instruction;
 import com.maxim.bytecode.Opcode;
 import com.maxim.vm.VirtualMachine;
-import com.maxim.vm.VMException;
+import com.maxim.exception.VMException;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -24,7 +24,7 @@ public class VMTest {
         bytecode.emit(Instruction.ldcInt(2));
         bytecode.emit(Instruction.ldcInt(3));
         bytecode.emit(Opcode.ADD);
-        bytecode.emit(Opcode.PRINT_INT);
+        bytecode.emit(Opcode.PRINT);
         bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
@@ -46,7 +46,7 @@ public class VMTest {
         bytecode.emit(Opcode.MUL);           // [30]
         bytecode.emit(Instruction.ldcInt(3));
         bytecode.emit(Opcode.SUB);           // [27]
-        bytecode.emit(Opcode.PRINT_INT);
+        bytecode.emit(Opcode.PRINT);
         bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
@@ -66,7 +66,7 @@ public class VMTest {
         bytecode.emit(Opcode.AND);           // [false]
         bytecode.emit(Opcode.LDC_TRUE);
         bytecode.emit(Opcode.OR);            // [true]
-        bytecode.emit(Opcode.PRINT_BOOL);
+        bytecode.emit(Opcode.PRINT);
         bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
@@ -84,7 +84,7 @@ public class VMTest {
         bytecode.emit(Instruction.ldcInt(5));
         bytecode.emit(Instruction.ldcInt(10));
         bytecode.emit(Opcode.LT);
-        bytecode.emit(Opcode.PRINT_BOOL);
+        bytecode.emit(Opcode.PRINT);
         bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
@@ -101,7 +101,7 @@ public class VMTest {
         Bytecode bytecode = new Bytecode();
         int strIndex = bytecode.addStringConstant("Hello, World!");
         bytecode.emit(Instruction.ldcString(strIndex));
-        bytecode.emit(Opcode.PRINT_STRING);
+        bytecode.emit(Opcode.PRINT);
         bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {

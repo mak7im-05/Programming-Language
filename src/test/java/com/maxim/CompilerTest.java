@@ -368,16 +368,6 @@ public class CompilerTest {
     // ============ Вспомогательные тесты ============
 
     @Test
-    void testBytecodeToString() {
-        Bytecode bytecode = compile("int x = 42;");
-        String output = bytecode.toString();
-        
-        assertNotNull(output);
-        assertTrue(output.contains("BYTECODE"));
-        assertTrue(output.contains("Instructions"));
-    }
-
-    @Test
     void testEmptyProgram() {
         Bytecode bytecode = compile("");
         assertNotNull(bytecode);

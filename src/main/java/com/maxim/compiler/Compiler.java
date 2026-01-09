@@ -21,6 +21,17 @@ public class Compiler {
     private int breakTarget = -1;
     private int continueTarget = -1;
 
+    private final Map<String, BuiltinFunction> builtins = new HashMap<>();
+
+
+    public Compiler() {
+        registerBuiltins();
+    }
+
+    private void registerBuiltins() {
+        builtins.put("print", this::compileBuiltinPrint);
+    }
+
     /**
      * Скомпилировать программу
      */
@@ -412,8 +423,9 @@ public class Compiler {
         String funcName = ident.getIdentifier();
 
         // Проверить встроенные функции
-        if (funcName.equals("print")) {
-            compileBuiltinPrint(call);
+        BuiltinFunction builtin = builtins.get(funcName);
+        if (builtin != null) {
+            builtin.compile(call);
             return;
         }
 
@@ -435,7 +447,7 @@ public class Compiler {
             throw new CompilationException("print() expects exactly 1 argument");
         }
 
-        ExpressionNode arg = call.getArgs().get(0);
+        ExpressionNode arg = call.getArgs().getFirst();
         compileExpression(arg);
 
         // Используем универсальный PRINT который определит тип в рантайме
@@ -503,5 +515,10 @@ public class Compiler {
         int getVariableCount() {
             return nextIndex;
         }
+    }
+
+    @FunctionalInterface
+    public interface BuiltinFunction {
+        void compile(CallNode call);
     }
 }

@@ -7,12 +7,15 @@ import com.maxim.parser.ast.*;
 import com.maxim.parser.parselets.InfixParser;
 import com.maxim.parser.parselets.PrefixParser;
 import com.maxim.parser.parselets.StatementParser;
+import com.maxim.parser.parselets.impl.ArrayAccessParser;
+import com.maxim.parser.parselets.impl.ArrayLiteralParser;
 import com.maxim.parser.parselets.impl.AssignmentParser;
 import com.maxim.parser.parselets.impl.BinaryOperatorParser;
 import com.maxim.parser.parselets.impl.CallParser;
 import com.maxim.parser.parselets.impl.GroupParser;
 import com.maxim.parser.parselets.impl.IdentifierParser;
 import com.maxim.parser.parselets.impl.LiteralParser;
+import com.maxim.parser.parselets.impl.MemberAccessParser;
 import com.maxim.parser.parselets.impl.UnaryParser;
 
 import java.util.ArrayList;
@@ -98,6 +101,7 @@ public class Parser {
 
         registerPrefix(TokenType.IDENTIFIER, new IdentifierParser());
         registerPrefix(TokenType.LPAREN, new GroupParser());
+        registerPrefix(TokenType.LBRACKET, new ArrayLiteralParser());
 
         var unaryParser = new UnaryParser();
         registerPrefix(TokenType.MINUS, unaryParser);
@@ -123,6 +127,10 @@ public class Parser {
 
         // Вызов функции: identifier(args)
         registerInfix(TokenType.LPAREN, new CallParser());
+
+        // Массивы и доступ к свойствам
+        registerInfix(TokenType.LBRACKET, new ArrayAccessParser());
+        registerInfix(TokenType.DOT, new MemberAccessParser());
     }
 
     private void registerStatementParselets() {
@@ -202,9 +210,17 @@ public class Parser {
     private ASTNode parseDeclaration() {
         if (checkReturnType()) {
             var typeToken = advance();
+            
+            // Проверяем на массив: type[]
+            String typeString = typeToken.text();
+            if (match(TokenType.LBRACKET)) {
+                consume(TokenType.RBRACKET, "Expect ']' after '[' in array type.");
+                typeString += "[]";
+            }
+            
             if (check(TokenType.IDENTIFIER) && peekNext().tokenType() == TokenType.LPAREN) {
                 try {
-                    return parseFunction(typeToken);
+                    return parseFunction(typeString);
                 } catch (ParserException e) {
                     synchronize();
                     return null;
@@ -215,7 +231,7 @@ public class Parser {
                 throw error(typeToken, "Cannot declare variable with type 'void'.");
             }
             try {
-                return parseVarDecl(typeToken);
+                return parseVarDecl(typeString);
             } catch (ParserException e) {
                 synchronize();
                 return null;
@@ -230,19 +246,38 @@ public class Parser {
     }
 
     /**
+     * Парсит строку типа, включая массивы.
+     * Формат: type | type[]
+     *
+     * @return строка типа (например "int", "int[]", "boolean[]")
+     */
+    private String parseTypeString() {
+        Token typeToken = consumeType(ErrorMessages.EXPECT_PARAM_TYPE);
+        String typeString = typeToken.text();
+
+        // Проверяем на массив: type[]
+        if (match(TokenType.LBRACKET)) {
+            consume(TokenType.RBRACKET, "Expect ']' after '[' in array type.");
+            typeString += "[]";
+        }
+
+        return typeString;
+    }
+
+    /**
      * Парсит объявление функции.
      * Формат: returnType name(params) { body }
      *
-     * @param returnType токен типа возвращаемого значения
+     * @param returnType строка типа возвращаемого значения
      * @return AST-узел объявления функции
      */
-    private FunctionNode parseFunction(Token returnType) {
+    private FunctionNode parseFunction(String returnType) {
         Token name = consume(TokenType.IDENTIFIER, ErrorMessages.EXPECT_FUNCTION_NAME);
         consume(TokenType.LPAREN, ErrorMessages.EXPECT_LPAREN_AFTER_FUNC);
         List<ParameterNode> params = parseParameters();
         consume(TokenType.RPAREN, ErrorMessages.EXPECT_RPAREN_AFTER_PARAMS);
         BlockNode body = parseBlock();
-        return new FunctionNode(name.text(), returnType.text(), params, body);
+        return new FunctionNode(name.text(), returnType, params, body);
     }
 
     /**
@@ -301,7 +336,7 @@ public class Parser {
         }
 
         if (checkType()) {
-            return parseVarDecl(advance());
+            return parseVarDecl(parseTypeString());
         }
 
         return parseExprStatement();
@@ -311,17 +346,17 @@ public class Parser {
      * Парсит объявление переменной.
      * Формат: type name [= expression];
      *
-     * @param typeToken токен типа переменной
+     * @param typeString строка типа переменной
      * @return AST-узел объявления переменной
      */
-    private VariableNode parseVarDecl(Token typeToken) {
+    private VariableNode parseVarDecl(String typeString) {
         Token name = consume(TokenType.IDENTIFIER, ErrorMessages.EXPECT_VAR_NAME);
         ExpressionNode initializer = null;
         if (match(TokenType.ASSIGN)) {
             initializer = parseExpression();
         }
         consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_VAR);
-        return new VariableNode(typeToken.text(), name.text(), initializer);
+        return new VariableNode(typeString, name.text(), initializer);
     }
 
     /**
@@ -385,7 +420,15 @@ public class Parser {
             initializer = null;
         } else if (checkType()) {
             Token typeToken = advance();
-            initializer = parseVarDeclWithoutSemicolon(typeToken);
+            
+            // Проверяем на массив: type[]
+            String typeString = typeToken.text();
+            if (match(TokenType.LBRACKET)) {
+                consume(TokenType.RBRACKET, "Expect ']' after '[' in array type.");
+                typeString += "[]";
+            }
+            
+            initializer = parseVarDeclWithoutSemicolon(typeString);
             consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_FOR_INIT);
         } else {
             ExpressionNode expr = parseExpression();
@@ -415,16 +458,16 @@ public class Parser {
      * Используется в инициализаторе цикла for.
      * Формат: type name [= expression]
      *
-     * @param typeToken токен типа переменной
+     * @param typeString строка типа переменной
      * @return AST-узел объявления переменной
      */
-    private VariableNode parseVarDeclWithoutSemicolon(Token typeToken) {
+    private VariableNode parseVarDeclWithoutSemicolon(String typeString) {
         Token name = consume(TokenType.IDENTIFIER, ErrorMessages.EXPECT_VAR_NAME);
         ExpressionNode initializer = null;
         if (match(TokenType.ASSIGN)) {
             initializer = parseExpression();
         }
-        return new VariableNode(typeToken.text(), name.text(), initializer);
+        return new VariableNode(typeString, name.text(), initializer);
     }
 
     /**
@@ -433,7 +476,7 @@ public class Parser {
      *
      * @return AST-узел expression statement
      */
-    private ExpressionStatementNode parseExprStatement() {
+    private StatementNode parseExprStatement() {
         ExpressionNode expr = parseExpression();
         consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_EXPR);
         return new ExpressionStatementNode(expr);

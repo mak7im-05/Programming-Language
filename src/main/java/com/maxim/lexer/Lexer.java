@@ -67,11 +67,20 @@ public class Lexer {
             case '}':
                 addToken(TokenType.RBRACE);
                 break;
+            case '[':
+                addToken(TokenType.LBRACKET);
+                break;
+            case ']':
+                addToken(TokenType.RBRACKET);
+                break;
             case ',':
                 addToken(TokenType.COMMA);
                 break;
             case ';':
                 addToken(TokenType.SEMICOLON);
+                break;
+            case '.':
+                addToken(TokenType.DOT);
                 break;
             case '+':
                 addToken(TokenType.PLUS);

@@ -4,7 +4,8 @@ import com.maxim.exception.ParserException;
 import com.maxim.lexer.Token;
 import com.maxim.parser.Precedence;
 import com.maxim.parser.Parser;
-import com.maxim.parser.ast.BinaryNode;
+import com.maxim.parser.ast.ArrayAccessNode;
+import com.maxim.parser.ast.AssignmentNode;
 import com.maxim.parser.ast.ExpressionNode;
 import com.maxim.parser.ast.IdentifierNode;
 import com.maxim.parser.parselets.InfixParser;
@@ -20,12 +21,12 @@ public class AssignmentParser implements InfixParser {
         // Присваивание правоассоциативно, поэтому уменьшаем приоритет на 1
         ExpressionNode right = parser.parseExpression(Precedence.ASSIGNMENT - 1);
         
-        // Проверяем, что левая часть - это идентификатор
-        if (!(left instanceof IdentifierNode)) {
+        // Проверяем, что левая часть - это идентификатор или доступ к элементу массива
+        if (!(left instanceof IdentifierNode) && !(left instanceof ArrayAccessNode)) {
             throw new ParserException(token, "Invalid assignment target.");
         }
         
-        return new BinaryNode(left, token, right);
+        return new AssignmentNode(left, right);
     }
 
     @Override

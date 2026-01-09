@@ -6,13 +6,13 @@ import java.util.List;
  * Литерал массива: [1, 2, 3]
  */
 public class ArrayLiteralNode extends ExpressionNode {
-    private final List<ExpressionNode> elements;
+    private final List<LiteralNode> elements;
 
-    public ArrayLiteralNode(List<ExpressionNode> elements) {
+    public ArrayLiteralNode(List<LiteralNode> elements) {
         this.elements = elements;
     }
 
-    public List<ExpressionNode> getElements() {
+    public List<LiteralNode> getElements() {
         return elements;
     }
 }

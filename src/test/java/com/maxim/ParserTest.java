@@ -401,9 +401,9 @@ public class ParserTest {
         ArrayLiteralNode arr = (ArrayLiteralNode) stmt.getExpression();
         assertEquals(3, arr.getElements().size());
 
-        assertEquals(1, ((LiteralNode) arr.getElements().get(0)).getValue());
-        assertEquals(2, ((LiteralNode) arr.getElements().get(1)).getValue());
-        assertEquals(3, ((LiteralNode) arr.getElements().get(2)).getValue());
+        assertEquals(1, arr.getElements().get(0).getValue());
+        assertEquals(2, arr.getElements().get(1).getValue());
+        assertEquals(3, arr.getElements().get(2).getValue());
     }
 
     @Test
@@ -498,8 +498,8 @@ public class ParserTest {
 
         ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
         assertEquals(2, arr.getElements().size());
-        assertEquals(true, ((LiteralNode) arr.getElements().get(0)).getValue());
-        assertEquals(false, ((LiteralNode) arr.getElements().get(1)).getValue());
+        assertEquals(true, arr.getElements().get(0).getValue());
+        assertEquals(false, arr.getElements().get(1).getValue());
     }
 
     @Test
@@ -523,8 +523,8 @@ public class ParserTest {
 
         ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
         assertEquals(2, arr.getElements().size());
-        assertEquals("Artme", ((LiteralNode) arr.getElements().get(0)).getValue());
-        assertEquals("Semen", ((LiteralNode) arr.getElements().get(1)).getValue());
+        assertEquals("Artme", arr.getElements().get(0).getValue());
+        assertEquals("Semen", arr.getElements().get(1).getValue());
     }
 
     @Test
@@ -560,8 +560,58 @@ public class ParserTest {
 
         ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
         assertEquals(3, arr.getElements().size());
-        assertEquals(1L, ((LiteralNode) arr.getElements().get(0)).getValue());
-        assertEquals(2L, ((LiteralNode) arr.getElements().get(1)).getValue());
-        assertEquals(3L, ((LiteralNode) arr.getElements().get(2)).getValue());
+        assertEquals(1L, arr.getElements().get(0).getValue());
+        assertEquals(2L, arr.getElements().get(1).getValue());
+        assertEquals(3L, arr.getElements().get(2).getValue());
+    }
+
+    @Test
+    void testArrayAccessInVariableDeclaration() {
+        Parser parser = parserFromSource("int x = arr[1];");
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("int", var.getType());
+        assertEquals("x", var.getName());
+        
+        assertInstanceOf(ArrayAccessNode.class, var.getInitializer());
+        ArrayAccessNode access = (ArrayAccessNode) var.getInitializer();
+        assertEquals("arr", ((IdentifierNode) access.getArray()).getIdentifier());
+        assertEquals(1, ((LiteralNode) access.getIndex()).getValue());
+    }
+
+    @Test
+    void testArrayElementAssignment() {
+        Parser parser = parserFromSource("arr[0] = 1;");
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        AssignmentNode assignment = (AssignmentNode) program.declaration().getFirst();
+        
+        assertInstanceOf(ArrayAccessNode.class, assignment.getTarget());
+        ArrayAccessNode target = (ArrayAccessNode) assignment.getTarget();
+        assertEquals("arr", ((IdentifierNode) target.getArray()).getIdentifier());
+        assertEquals(0, ((LiteralNode) target.getIndex()).getValue());
+        
+        assertInstanceOf(LiteralNode.class, assignment.getValue());
+        assertEquals(1, ((LiteralNode) assignment.getValue()).getValue());
+    }
+
+    @Test
+    void testVariableAssignmentFromArrayElement() {
+        Parser parser = parserFromSource("x = arr[1];");
+        ProgramNode program = parser.parseProgram();
+
+        assertEquals(1, program.declaration().size());
+        AssignmentNode assignment = (AssignmentNode) program.declaration().getFirst();
+        
+        assertInstanceOf(IdentifierNode.class, assignment.getTarget());
+        assertEquals("x", ((IdentifierNode) assignment.getTarget()).getIdentifier());
+        
+        assertInstanceOf(ArrayAccessNode.class, assignment.getValue());
+        ArrayAccessNode value = (ArrayAccessNode) assignment.getValue();
+        assertEquals("arr", ((IdentifierNode) value.getArray()).getIdentifier());
+        assertEquals(1, ((LiteralNode) value.getIndex()).getValue());
     }
 }

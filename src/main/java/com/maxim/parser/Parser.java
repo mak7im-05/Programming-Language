@@ -356,12 +356,20 @@ public class Parser {
 
     /**
      * Парсит expression statement — выражение, используемое как инструкция.
-     * Формат: expression;
+     * Формат: expression; или assignment: arr[0] = value;
      *
-     * @return AST-узел expression statement
+     * @return AST-узел expression statement или assignment
      */
-    private ExpressionStatementNode parseExprStatement() {
+    private StatementNode parseExprStatement() {
         ExpressionNode expr = parseExpression();
+        
+        // Проверка на присваивание массиву: arr[0] = value;
+        if (match(TokenType.ASSIGN)) {
+            ExpressionNode value = parseExpression();
+            consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_EXPR);
+            return new AssignmentNode(expr, value);
+        }
+        
         consume(TokenType.SEMICOLON, ErrorMessages.EXPECT_SEMICOLON_AFTER_EXPR);
         return new ExpressionStatementNode(expr);
     }

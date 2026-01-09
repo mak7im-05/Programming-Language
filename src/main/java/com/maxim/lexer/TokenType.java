@@ -12,8 +12,8 @@ public enum TokenType {
 
     // ключевые слова
     INT("int"),
-    BOOL("boolean"),
     LONG("long"),
+    BOOL("boolean"),
     VOID("void"),
     IF("if"),
     ELSE("else"),
@@ -44,8 +44,11 @@ public enum TokenType {
     RPAREN,
     LBRACE,
     RBRACE,
+    LBRACKET,
+    RBRACKET,
     COMMA,
     SEMICOLON,
+    DOT,
 
     // конец файла
     EOF;

@@ -246,6 +246,47 @@ public class LexerTest {
     }
 
     @Test
+    void testArrayBrackets() {
+        Lexer lexer = new Lexer("[]");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(3, tokens.size());
+        assertEquals(TokenType.LBRACKET, tokens.get(0).tokenType());
+        assertEquals(TokenType.RBRACKET, tokens.get(1).tokenType());
+        assertEquals(TokenType.EOF, tokens.get(2).tokenType());
+    }
+
+    @Test
+    void testDotOperator() {
+        Lexer lexer = new Lexer("arr.length");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(4, tokens.size());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(0).tokenType());
+        assertEquals("arr", tokens.get(0).text());
+        assertEquals(TokenType.DOT, tokens.get(1).tokenType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(2).tokenType());
+        assertEquals("length", tokens.get(2).text());
+    }
+
+    @Test
+    void testArrayDeclaration() {
+        Lexer lexer = new Lexer("int[] arr = [1, 2, 3];");
+        List<Token> tokens = lexer.getTokens();
+
+        assertEquals(TokenType.INT, tokens.get(0).tokenType());
+        assertEquals(TokenType.LBRACKET, tokens.get(1).tokenType());
+        assertEquals(TokenType.RBRACKET, tokens.get(2).tokenType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(3).tokenType());
+        assertEquals(TokenType.ASSIGN, tokens.get(4).tokenType());
+        assertEquals(TokenType.LBRACKET, tokens.get(5).tokenType());
+        assertEquals(TokenType.NUMBER, tokens.get(6).tokenType());
+        assertEquals(TokenType.COMMA, tokens.get(7).tokenType());
+        assertEquals(TokenType.NUMBER, tokens.get(8).tokenType());
+        assertEquals(TokenType.COMMA, tokens.get(9).tokenType());
+        assertEquals(TokenType.NUMBER, tokens.get(10).tokenType());
+        assertEquals(TokenType.RBRACKET, tokens.get(11).tokenType());
+        assertEquals(TokenType.SEMICOLON, tokens.get(12).tokenType());
     void testWhileLoop() {
         Lexer lexer = new Lexer("while (x > 0) { x = x - 1; }");
         List<Token> tokens = lexer.getTokens();

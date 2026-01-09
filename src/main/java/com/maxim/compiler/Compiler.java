@@ -150,14 +150,28 @@ public class Compiler {
         if (var.getInitializer() != null) {
             compileExpression(var.getInitializer());
         } else {
-            // Если нет инициализатора, загрузить 0
-            bytecode.emit(Instruction.ldcInt(0));
+            // Если нет инициализатора, загрузить значение по умолчанию
+            emitDefaultValue(var.getType());
         }
 
         // Объявить переменную и сохранить её
         int index = declareVariable(var.getName());
         bytecode.emit(Instruction.store(index));
     }
+
+    private void emitDefaultValue(String type) {
+        switch (type) {
+            case "int" -> bytecode.emit(Instruction.ldcInt(0));
+            case "long" -> bytecode.emit(Instruction.ldcLong(0L));
+            case "boolean" -> bytecode.emit(Opcode.LDC_FALSE);
+            case "string" -> {
+                 int index = bytecode.addStringConstant("");
+                 bytecode.emit(Instruction.ldcString(index));
+            }
+            default -> throw new CompilationException("Unknown type: " + type);
+        }
+    }
+
 
     /**
      * Скомпилировать выражение-заявление

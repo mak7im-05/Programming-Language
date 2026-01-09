@@ -382,4 +382,14 @@ public class CompilerTest {
         assertNotNull(bytecode);
         assertNotNull(bytecode.getInstructions());
     }
+
+    @Test
+    void testBytecodeDefaultValue() {
+        Bytecode bytecode = compile("int x; long a; boolean b; string s;");
+
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_INT));
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_LONG));
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_STRING));
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_FALSE));
+    }
 }

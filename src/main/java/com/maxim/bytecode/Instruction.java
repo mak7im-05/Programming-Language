@@ -70,6 +70,10 @@ public class Instruction {
         return new Instruction(Opcode.CALL, encode2Bytes(functionIndex));
     }
 
+    public static Instruction newArray(int size) {
+        return new Instruction(Opcode.NEW_ARRAY, encode2Bytes(size));
+    }
+
     private static byte[] encode2Bytes(int value) {
         byte[] params = new byte[2];
         params[0] = (byte) ((value >> 8) & 0xFF);

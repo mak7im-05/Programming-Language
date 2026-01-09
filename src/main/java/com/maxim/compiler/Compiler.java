@@ -320,6 +320,12 @@ public class Compiler {
             compileCall(call);
         } else if (expr instanceof AssignmentNode assignment) {
             compileAssignment(assignment);
+        } else if (expr instanceof ArrayLiteralNode arrayLiteral) {
+            compileArrayLiteral(arrayLiteral);
+        } else if (expr instanceof ArrayAccessNode arrayAccess) {
+            compileArrayAccess(arrayAccess);
+        } else if (expr instanceof MemberAccessNode memberAccess) {
+            compileMemberAccess(memberAccess);
         }
     }
 
@@ -385,16 +391,30 @@ public class Compiler {
      * Скомпилировать присваивание
      */
     private void compileAssignment(AssignmentNode assignment) {
-        // Правая часть - значение
-        compileExpression(assignment.getValue());
+        ExpressionNode target = assignment.getTarget();
         
-        // Левая часть должна быть идентификатор (или доступ к массиву, но это пока не поддерживается)
-        if (!(assignment.getTarget() instanceof IdentifierNode identifier)) {
-            throw new CompilationException("Invalid assignment target. Array element assignment not yet supported in compiler.");
+        // Присваивание элементу массива: arr[index] = value
+        if (target instanceof ArrayAccessNode arrayAccess) {
+            // Загружаем массив
+            compileExpression(arrayAccess.getArray());
+            // Загружаем индекс
+            compileExpression(arrayAccess.getIndex());
+            // Загружаем значение
+            compileExpression(assignment.getValue());
+            // ARRAY_STORE: стек (array, index, value) -> ()
+            bytecode.emit(Opcode.ARRAY_STORE);
+            return;
         }
-
-        int index = getVariable(identifier.getIdentifier());
-        bytecode.emit(Instruction.store(index));
+        
+        // Присваивание переменной: x = value
+        if (target instanceof IdentifierNode identifier) {
+            compileExpression(assignment.getValue());
+            int index = getVariable(identifier.getIdentifier());
+            bytecode.emit(Instruction.store(index));
+            return;
+        }
+        
+        throw new CompilationException("Invalid assignment target: " + target.getClass().getSimpleName());
     }
 
     /**
@@ -458,6 +478,59 @@ public class Compiler {
         
         // Положить dummy значение в стек, чтобы ExpressionStatement мог сделать POP
         bytecode.emit(Instruction.ldcInt(0));
+    }
+
+    /**
+     * Скомпилировать литерал массива: [1, 2, 3]
+     */
+    private void compileArrayLiteral(ArrayLiteralNode arrayLiteral) {
+        List<LiteralNode> elements = arrayLiteral.getElements();
+        int size = elements.size();
+        
+        // Создаём массив нужного размера
+        bytecode.emit(Instruction.newArray(size));
+        
+        // Заполняем элементы массива
+        for (int i = 0; i < size; i++) {
+            // Дублируем ссылку на массив для следующей операции ARRAY_STORE
+            bytecode.emit(Opcode.DUP);
+            // Загружаем индекс
+            bytecode.emit(Instruction.ldcInt(i));
+            // Загружаем значение элемента
+            compileExpression(elements.get(i));
+            // Сохраняем: стек (array, index, value) -> (array)
+            bytecode.emit(Opcode.ARRAY_STORE);
+        }
+        // В стеке остаётся ссылка на массив
+    }
+
+    /**
+     * Скомпилировать доступ к элементу массива: arr[index]
+     */
+    private void compileArrayAccess(ArrayAccessNode arrayAccess) {
+        // Загружаем массив
+        compileExpression(arrayAccess.getArray());
+        // Загружаем индекс
+        compileExpression(arrayAccess.getIndex());
+        // ARRAY_LOAD: стек (array, index) -> (value)
+        bytecode.emit(Opcode.ARRAY_LOAD);
+    }
+
+    /**
+     * Скомпилировать доступ к свойству: arr.length
+     */
+    private void compileMemberAccess(MemberAccessNode memberAccess) {
+        String member = memberAccess.getMember();
+        
+        // Пока поддерживаем только .length для массивов
+        if ("length".equals(member)) {
+            // Загружаем объект (массив)
+            compileExpression(memberAccess.getObject());
+            // Получаем длину массива
+            bytecode.emit(Opcode.ARRAY_LENGTH);
+        } else {
+            throw new CompilationException("Unknown member: " + member);
+        }
     }
 
     // ============ Управление областью видимости ============

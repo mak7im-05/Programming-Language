@@ -29,6 +29,19 @@ public class Instruction {
         return new Instruction(Opcode.LDC_INT, params);
     }
 
+    public static Instruction ldcLong(long value) {
+        byte[] params = new byte[8];
+        params[0] = (byte) ((value >> 56) & 0xFF);
+        params[1] = (byte) ((value >> 48) & 0xFF);
+        params[2] = (byte) ((value >> 40) & 0xFF);
+        params[3] = (byte) ((value >> 32) & 0xFF);
+        params[4] = (byte) ((value >> 24) & 0xFF);
+        params[5] = (byte) ((value >> 16) & 0xFF);
+        params[6] = (byte) ((value >> 8) & 0xFF);
+        params[7] = (byte) (value & 0xFF);
+        return new Instruction(Opcode.LDC_LONG, params);
+    }
+
     public static Instruction ldcString(int index) {
         return new Instruction(Opcode.LDC_STRING, encode2Bytes(index));
     }
@@ -89,10 +102,27 @@ public class Instruction {
         return ((parameters[0] & 0xFF) << 8) | (parameters[1] & 0xFF);
     }
 
+    public long getParametersAsLong8() {
+        if (parameters.length < 8) {
+            throw new IllegalArgumentException("Expected 8 bytes, got " + parameters.length);
+        }
+        return ((long)(parameters[0] & 0xFF) << 56) |
+                ((long)(parameters[1] & 0xFF) << 48) |
+                ((long)(parameters[2] & 0xFF) << 40) |
+                ((long)(parameters[3] & 0xFF) << 32) |
+                ((long)(parameters[4] & 0xFF) << 24) |
+                ((long)(parameters[5] & 0xFF) << 16) |
+                ((long)(parameters[6] & 0xFF) << 8) |
+                (long)(parameters[7] & 0xFF);
+    }
+
     @Override
     public String toString() {
         if (parameters.length == 0) {
             return opcode.name();
+        }
+        if (parameters.length == 8) {
+            return opcode.name() + " " + getParametersAsLong8();
         }
         if (parameters.length == 4) {
             return opcode.name() + " " + getParametersAsInt4();

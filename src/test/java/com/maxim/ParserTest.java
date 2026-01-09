@@ -514,7 +514,7 @@ public class ParserTest {
 
     @Test
     void testStringArrayWithInitializer() {
-        Parser parser = parserFromSource("string[] names = [\"Artme\", \"Semen\"];");
+        Parser parser = parserFromSource("string[] names = [\"Artem\", \"Semen\"];");
         ProgramNode program = parser.parseProgram();
 
         VariableNode var = (VariableNode) program.declaration().getFirst();
@@ -523,7 +523,7 @@ public class ParserTest {
 
         ArrayLiteralNode arr = (ArrayLiteralNode) var.getInitializer();
         assertEquals(2, arr.getElements().size());
-        assertEquals("Artme", arr.getElements().get(0).getValue());
+        assertEquals("Artem", arr.getElements().get(0).getValue());
         assertEquals("Semen", arr.getElements().get(1).getValue());
     }
 
@@ -587,7 +587,8 @@ public class ParserTest {
         ProgramNode program = parser.parseProgram();
 
         assertEquals(1, program.declaration().size());
-        AssignmentNode assignment = (AssignmentNode) program.declaration().getFirst();
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        AssignmentNode assignment = (AssignmentNode) stmt.getExpression();
         
         assertInstanceOf(ArrayAccessNode.class, assignment.getTarget());
         ArrayAccessNode target = (ArrayAccessNode) assignment.getTarget();
@@ -604,7 +605,8 @@ public class ParserTest {
         ProgramNode program = parser.parseProgram();
 
         assertEquals(1, program.declaration().size());
-        AssignmentNode assignment = (AssignmentNode) program.declaration().getFirst();
+        ExpressionStatementNode stmt = (ExpressionStatementNode) program.declaration().getFirst();
+        AssignmentNode assignment = (AssignmentNode) stmt.getExpression();
         
         assertInstanceOf(IdentifierNode.class, assignment.getTarget());
         assertEquals("x", ((IdentifierNode) assignment.getTarget()).getIdentifier());
@@ -614,6 +616,8 @@ public class ParserTest {
         assertEquals("arr", ((IdentifierNode) value.getArray()).getIdentifier());
         assertEquals(1, ((LiteralNode) value.getIndex()).getValue());
     }
+
+    @Test
     void testWhileLoop() {
         String code = """
                 while (x > 0) {

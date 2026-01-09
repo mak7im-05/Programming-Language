@@ -481,5 +481,15 @@ public class CompilerTest {
             .filter(inst -> inst.getOpcode() == Opcode.ARRAY_LOAD)
             .count();
         assertTrue(arrayLoadCount >= 2, "должно быть минимум 2 обращения к массиву");
+    } 
+     
+    @Test
+    void testBytecodeDefaultValue() {
+        Bytecode bytecode = compile("int x; long a; boolean b; string s;");
+
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_INT));
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_LONG));
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_STRING));
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_FALSE));
     }
 }

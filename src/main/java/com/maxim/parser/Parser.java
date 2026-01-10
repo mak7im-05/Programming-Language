@@ -8,6 +8,7 @@ import com.maxim.parser.parselets.InfixParser;
 import com.maxim.parser.parselets.PrefixParser;
 import com.maxim.parser.parselets.StatementParser;
 import com.maxim.parser.parselets.impl.ArrayAccessParser;
+import com.maxim.parser.parselets.impl.ArrayCreationParser;
 import com.maxim.parser.parselets.impl.ArrayLiteralParser;
 import com.maxim.parser.parselets.impl.AssignmentParser;
 import com.maxim.parser.parselets.impl.BinaryOperatorParser;
@@ -102,6 +103,7 @@ public class Parser {
         registerPrefix(TokenType.IDENTIFIER, new IdentifierParser());
         registerPrefix(TokenType.LPAREN, new GroupParser());
         registerPrefix(TokenType.LBRACKET, new ArrayLiteralParser());
+        registerPrefix(TokenType.NEW, new ArrayCreationParser());
 
         var unaryParser = new UnaryParser();
         registerPrefix(TokenType.MINUS, unaryParser);
@@ -290,9 +292,9 @@ public class Parser {
         List<ParameterNode> params = new ArrayList<>();
         if (!check(TokenType.RPAREN)) {
             do {
-                Token paramType = consumeType(ErrorMessages.EXPECT_PARAM_TYPE);
+                String paramType = parseTypeString();
                 Token paramName = consume(TokenType.IDENTIFIER, ErrorMessages.EXPECT_PARAM_NAME);
-                params.add(new ParameterNode(paramType.tokenType(), paramName.text()));
+                params.add(new ParameterNode(paramType, paramName.text()));
             } while (match(TokenType.COMMA));
         }
         return params;

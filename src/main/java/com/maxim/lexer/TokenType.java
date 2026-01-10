@@ -20,6 +20,7 @@ public enum TokenType {
     WHILE("while"),
     FOR("for"),
     RETURN("return"),
+    NEW("new"),
 
     // операторы
     PLUS,

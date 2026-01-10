@@ -188,6 +188,42 @@ public class VirtualMachine {
                 operandStack.push(value);
             }
 
+            // === Работа с массивами ===
+            case NEW_ARRAY -> {
+                int size = instr.getParametersAsInt2();
+                Object[] array = new Object[size];
+                operandStack.push(array);
+            }
+            case NEW_ARRAY_DYN -> {
+                int size = popInt();
+                if (size < 0) {
+                    throw new VMException("Array size cannot be negative: " + size);
+                }
+                Object[] array = new Object[size];
+                operandStack.push(array);
+            }
+            case ARRAY_LOAD -> {
+                int index = popInt();
+                Object[] array = popArray();
+                if (index < 0 || index >= array.length) {
+                    throw new VMException("Array index out of bounds: " + index + " (length: " + array.length + ")");
+                }
+                operandStack.push(array[index]);
+            }
+            case ARRAY_STORE -> {
+                Object value = operandStack.pop();
+                int index = popInt();
+                Object[] array = popArray();
+                if (index < 0 || index >= array.length) {
+                    throw new VMException("Array index out of bounds: " + index + " (length: " + array.length + ")");
+                }
+                array[index] = value;
+            }
+            case ARRAY_LENGTH -> {
+                Object[] array = popArray();
+                operandStack.push(array.length);
+            }
+
             // === Встроенные функции ===
             case PRINT -> {
                 Object value = operandStack.pop();
@@ -365,6 +401,17 @@ public class VirtualMachine {
             throw new VMException("Type error: expected boolean, got " + value.getClass().getSimpleName());
         }
         return (Boolean) value;
+    }
+
+    /**
+     * Снять массив со стека
+     */
+    private Object[] popArray() {
+        Object value = operandStack.pop();
+        if (!(value instanceof Object[])) {
+            throw new VMException("Type error: expected array, got " + value.getClass().getSimpleName());
+        }
+        return (Object[]) value;
     }
 
     // === Функциональные интерфейсы ===

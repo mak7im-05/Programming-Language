@@ -69,7 +69,6 @@ public class GCTest {
         // print(i)
         bytecode.emit(Instruction.load(0));
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -135,7 +134,6 @@ public class GCTest {
         bytecode.emit(Instruction.ldcInt(1));
         bytecode.emit(Opcode.ARRAY_LOAD);
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -199,7 +197,6 @@ public class GCTest {
         bytecode.emit(Instruction.ldcInt(2));
         bytecode.emit(Opcode.ARRAY_LOAD);
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);

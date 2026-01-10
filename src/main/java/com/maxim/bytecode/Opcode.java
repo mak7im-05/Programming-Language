@@ -52,14 +52,6 @@ public enum Opcode {
 
     // Встроенные функции
     PRINT(30),           // Универсальная печать (определяет тип автоматически)
-    PRINT_INT(31),       // Вывести целое число
-    PRINT_LONG(32),      // Вывести long число
-    PRINT_STRING(33),    // Вывести строку
-    PRINT_BOOL(34),      // Вывести boolean
-
-    // Разное
-    NOP(35),             // No operation
-    HALT(36),      // Остановить выполнение
     // Работа с массивами
     NEW_ARRAY(37),       // NEW_ARRAY <size(2 bytes)> - создать массив заданного размера
     ARRAY_LOAD(38),      // ARRAY_LOAD - загрузить элемент: [array, index] -> [value]

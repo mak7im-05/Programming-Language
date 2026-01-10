@@ -202,11 +202,6 @@ public class VirtualMachine {
                 }
                 ArrayObject array = heap.allocate(new ArrayObject(size));
                 operandStack.push(array);
-
-                // Запустить GC если куча слишком большая
-                if (heap.size() >= GC_THRESHOLD) {
-                    runGarbageCollector();
-                }
             }
             case NEW_ARRAY_DYN -> {
                 // Размер берется из стека
@@ -216,11 +211,6 @@ public class VirtualMachine {
                 }
                 ArrayObject array = heap.allocate(new ArrayObject(size));
                 operandStack.push(array);
-
-                // Запустить GC если куча слишком большая
-                if (heap.size() >= GC_THRESHOLD) {
-                    runGarbageCollector();
-                }
             }
             case ARRAY_LOAD -> {
                 int index = popInt();
@@ -253,8 +243,6 @@ public class VirtualMachine {
                 Object value = operandStack.pop();
                 System.out.println(value);
             }
-            case HALT -> ip = bytecode.size(); // Остановить выполнение
-
 
             default -> throw new VMException("Unknown opcode: " + opcode);
         }

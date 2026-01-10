@@ -25,7 +25,6 @@ public class VMTest {
         bytecode.emit(Instruction.ldcInt(3));
         bytecode.emit(Opcode.ADD);
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -47,7 +46,6 @@ public class VMTest {
         bytecode.emit(Instruction.ldcInt(3));
         bytecode.emit(Opcode.SUB);           // [27]
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -67,7 +65,6 @@ public class VMTest {
         bytecode.emit(Opcode.LDC_TRUE);
         bytecode.emit(Opcode.OR);            // [true]
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -85,7 +82,6 @@ public class VMTest {
         bytecode.emit(Instruction.ldcInt(10));
         bytecode.emit(Opcode.LT);
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -102,7 +98,6 @@ public class VMTest {
         int strIndex = bytecode.addStringConstant("Hello, World!");
         bytecode.emit(Instruction.ldcString(strIndex));
         bytecode.emit(Opcode.PRINT);
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -149,7 +144,6 @@ public class VMTest {
         bytecode.emit(Opcode.NEW_ARRAY_DYN);             // создать массив
         bytecode.emit(Opcode.ARRAY_LENGTH);          // получить длину
         bytecode.emit(Opcode.PRINT);                 // вывести
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -178,7 +172,6 @@ public class VMTest {
         bytecode.emit(Instruction.ldcInt(2));        // индекс
         bytecode.emit(Opcode.ARRAY_LOAD);            // прочитать
         bytecode.emit(Opcode.PRINT);                 // вывести
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -232,7 +225,6 @@ public class VMTest {
         bytecode.emit(Opcode.ARRAY_LOAD);
         bytecode.emit(Opcode.PRINT);
         
-        bytecode.emit(Opcode.HALT);
 
         String output = captureOutput(() -> {
             VirtualMachine vm = new VirtualMachine(bytecode);
@@ -254,7 +246,6 @@ public class VMTest {
         bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Instruction.ldcInt(10));       // недопустимый индекс
         bytecode.emit(Opcode.ARRAY_LOAD);
-        bytecode.emit(Opcode.HALT);
 
         assertThrows(ArrayIndexOutOfBoundsException.class, () -> {
             VirtualMachine vm = new VirtualMachine(bytecode);

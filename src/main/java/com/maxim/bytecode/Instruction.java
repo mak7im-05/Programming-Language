@@ -74,6 +74,18 @@ public class Instruction {
         return new Instruction(Opcode.NEW_ARRAY, encode2Bytes(size));
     }
 
+    public static Instruction arrayLoad() {
+        return new Instruction(Opcode.ARRAY_LOAD);
+    }
+
+    public static Instruction arrayStore() {
+        return new Instruction(Opcode.ARRAY_STORE);
+    }
+
+    public static Instruction arrayLength() {
+        return new Instruction(Opcode.ARRAY_LENGTH);
+    }
+
     private static byte[] encode2Bytes(int value) {
         byte[] params = new byte[2];
         params[0] = (byte) ((value >> 8) & 0xFF);

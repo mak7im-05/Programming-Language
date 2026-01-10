@@ -57,16 +57,15 @@ public enum Opcode {
     PRINT_STRING(33),    // Вывести строку
     PRINT_BOOL(34),      // Вывести boolean
 
-    // Работа с массивами
-    NEW_ARRAY(35),       // NEW_ARRAY <size(2 bytes)> - создать новый массив заданного размера
-    ARRAY_LOAD(36),      // ARRAY_LOAD - загрузить элемент массива (стек: array, index -> value)
-    ARRAY_STORE(37),     // ARRAY_STORE - сохранить элемент массива (стек: array, index, value -> )
-    ARRAY_LENGTH(38),    // ARRAY_LENGTH - получить длину массива (стек: array -> length)
-
     // Разное
-    NOP(39),             // No operation
-
-    HALT(40);            // Остановить выполнение
+    NOP(35),             // No operation
+    HALT(36),      // Остановить выполнение
+    // Работа с массивами
+    NEW_ARRAY(37),       // NEW_ARRAY <size(2 bytes)> - создать массив заданного размера
+    ARRAY_LOAD(38),      // ARRAY_LOAD - загрузить элемент: [array, index] -> [value]
+    ARRAY_STORE(39),     // ARRAY_STORE - сохранить элемент: [array, index, value] -> []
+    ARRAY_LENGTH(40),    // ARRAY_LENGTH - получить длину: [array] -> [length]
+    NEW_ARRAY_DYN(41);   // NEW_ARRAY_DYN - создать массив динамического размера: [size] -> [array]
 
     public final int code;
 

@@ -199,13 +199,20 @@ public class VirtualMachine {
                 ArrayObject array = heap.allocate(new ArrayObject(size));
                 operandStack.push(array);
             }
+            case NEW_ARRAY_DYN -> {
+                int size = popInt();
+                if (size < 0) {
+                    throw new VMException("Array size cannot be negative: " + size);
+                }
+                Object[] array = new Object[size];
+                operandStack.push(array);
+            }
             case ARRAY_LOAD -> {
                 int index = popInt();
                 Object arrayObj = operandStack.pop();
-                if (!(arrayObj instanceof ArrayObject)) {
+                if (!(arrayObj instanceof ArrayObject array)) {
                     throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
                 }
-                ArrayObject array = (ArrayObject) arrayObj;
                 Object value = array.get(index);
                 operandStack.push(value);
             }
@@ -213,18 +220,16 @@ public class VirtualMachine {
                 Object value = operandStack.pop();
                 int index = popInt();
                 Object arrayObj = operandStack.pop();
-                if (!(arrayObj instanceof ArrayObject)) {
+                if (!(arrayObj instanceof ArrayObject array)) {
                     throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
                 }
-                ArrayObject array = (ArrayObject) arrayObj;
                 array.set(index, value);
             }
             case ARRAY_LENGTH -> {
                 Object arrayObj = operandStack.pop();
-                if (!(arrayObj instanceof ArrayObject)) {
+                if (!(arrayObj instanceof ArrayObject array)) {
                     throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
                 }
-                ArrayObject array = (ArrayObject) arrayObj;
                 operandStack.push(array.getLength());
             }
 
@@ -444,6 +449,17 @@ public class VirtualMachine {
             throw new VMException("Type error: expected boolean, got " + value.getClass().getSimpleName());
         }
         return (Boolean) value;
+    }
+
+    /**
+     * Снять массив со стека
+     */
+    private Object[] popArray() {
+        Object value = operandStack.pop();
+        if (!(value instanceof Object[])) {
+            throw new VMException("Type error: expected array, got " + value.getClass().getSimpleName());
+        }
+        return (Object[]) value;
     }
 
     // === Функциональные интерфейсы ===

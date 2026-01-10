@@ -60,6 +60,7 @@ public class Compiler {
         bytecode.patchInstruction(jmpPlaceholder, Instruction.jmp(mainStart));
         
         // Третий проход: скомпилировать глобальные statements
+        resetVariableIndex();  // Сбросить счётчик для глобального scope
         enterScope(); // Глобальный scope
         for (ASTNode node : program.declaration()) {
             if (node instanceof StatementNode stmt) {
@@ -94,6 +95,8 @@ public class Compiler {
      * Скомпилировать функцию
      */
     private void compileFunction(FunctionNode function) {
+        // Сбросить счётчик переменных для новой функции
+        resetVariableIndex();
         enterScope();
 
         String name = function.getName();
@@ -110,14 +113,16 @@ public class Compiler {
         compileBlock(body);
 
         // Если это функция с типом возврата void (или нет return), добавить RET
-        if (bytecode.getInstructions().isEmpty() || 
+        if (bytecode.getInstructions().isEmpty() ||
             !(bytecode.getInstruction(bytecode.size() - 1).getOpcode() == Opcode.RET ||
               bytecode.getInstruction(bytecode.size() - 1).getOpcode() == Opcode.RET_VALUE)) {
             bytecode.emit(Opcode.RET);
         }
 
-        Scope currentScope = exitScope();
-        int localVarCount = currentScope.getVariableCount();
+        // Количество локальных переменных = текущий счётчик
+        int localVarCount = nextVariableIndex;
+
+        exitScope();
 
         // Обновить метаданные функции
         FunctionMetadata metadata = new FunctionMetadata(
@@ -182,6 +187,12 @@ public class Compiler {
     }
 
     private void emitDefaultValue(String type) {
+        // Обработка типов массивов
+        if (type.endsWith("[]")) {
+            bytecode.emit(Instruction.newArray(0));  // Пустой массив по умолчанию
+            return;
+        }
+
         switch (type) {
             case "int" -> bytecode.emit(Instruction.ldcInt(0));
             case "long" -> bytecode.emit(Instruction.ldcLong(0L));
@@ -212,7 +223,7 @@ public class Compiler {
         int jmpFalseAddr = bytecode.size();
         bytecode.emit(Instruction.jmpFalse(0)); // Плейсхолдер - адрес else или конца
 
-        compileBlock(ifNode.getThenBranch());
+        compileStatement(ifNode.getThenBranch());
 
         if (ifNode.getElseBranch() != null) {
             // После then-блока нужен прыжок в конец
@@ -225,7 +236,7 @@ public class Compiler {
             // Теперь патчить jmpFalse на else адрес
             bytecode.patchInstruction(jmpFalseAddr, Instruction.jmpFalse(elseAddr));
 
-            compileBlock(ifNode.getElseBranch());
+            compileStatement(ifNode.getElseBranch());
 
             // Вычислить адрес конца всей if-else конструкции
             int endAddr = bytecode.size();
@@ -252,7 +263,7 @@ public class Compiler {
         bytecode.emit(Instruction.jmpFalse(0)); // Патчить позже
         breakTarget = jmpFalseAddr;
 
-        compileBlock(whileNode.getBody());
+        compileStatement(whileNode.getBody());
 
         bytecode.emit(Instruction.jmp(loopStart));
 
@@ -289,7 +300,7 @@ public class Compiler {
             breakTarget = jmpFalseAddr;
 
             // Тело
-            compileBlock(forNode.getBody());
+            compileStatement(forNode.getBody());
 
             // Обновление
             if (forNode.getUpdate() != null) {
@@ -336,6 +347,8 @@ public class Compiler {
             compileAssignment(assignment);
         } else if (expr instanceof ArrayLiteralNode arrayLiteral) {
             compileArrayLiteral(arrayLiteral);
+        } else if (expr instanceof ArrayCreationNode arrayCreation) {
+            compileArrayCreation(arrayCreation);
         } else if (expr instanceof ArrayAccessNode arrayAccess) {
             compileArrayAccess(arrayAccess);
         } else if (expr instanceof MemberAccessNode memberAccess) {
@@ -406,29 +419,83 @@ public class Compiler {
      */
     private void compileAssignment(AssignmentNode assignment) {
         ExpressionNode target = assignment.getTarget();
-        
-        // Присваивание элементу массива: arr[index] = value
+
+        // Присваивание элементу массива: arr[i] = value
         if (target instanceof ArrayAccessNode arrayAccess) {
-            // Загружаем массив
-            compileExpression(arrayAccess.getArray());
-            // Загружаем индекс
-            compileExpression(arrayAccess.getIndex());
-            // Загружаем значение
-            compileExpression(assignment.getValue());
-            // ARRAY_STORE: стек (array, index, value) -> ()
+            // Порядок в стеке для ARRAY_STORE: [array, index, value]
+            compileExpression(arrayAccess.getArray());  // массив
+            compileExpression(arrayAccess.getIndex());  // индекс
+            compileExpression(assignment.getValue());    // значение
             bytecode.emit(Opcode.ARRAY_STORE);
-            return;
-        }
-        
-        // Присваивание переменной: x = value
-        if (target instanceof IdentifierNode identifier) {
+            // ARRAY_STORE не оставляет значения на стеке, но присваивание - это выражение
+            // Для простоты положим значение обратно
             compileExpression(assignment.getValue());
-            int index = getVariable(identifier.getIdentifier());
-            bytecode.emit(Instruction.store(index));
             return;
         }
-        
-        throw new CompilationException("Invalid assignment target: " + target.getClass().getSimpleName());
+
+        // Присваивание переменной
+        if (!(target instanceof IdentifierNode identifier)) {
+            throw new CompilationException("Invalid assignment target.");
+        }
+
+        compileExpression(assignment.getValue());
+        int index = getVariable(identifier.getIdentifier());
+        bytecode.emit(Instruction.store(index));
+        // Присваивание возвращает значение
+        bytecode.emit(Instruction.load(index));
+    }
+
+    /**
+     * Скомпилировать литерал массива [1, 2, 3]
+     */
+    private void compileArrayLiteral(ArrayLiteralNode arrayLiteral) {
+        List<LiteralNode> elements = arrayLiteral.getElements();
+        int size = elements.size();
+
+        // Создать массив
+        bytecode.emit(Instruction.newArray(size));
+
+        // Заполнить элементы
+        for (int i = 0; i < size; i++) {
+            bytecode.emit(Opcode.DUP);                    // дублировать ссылку на массив
+            bytecode.emit(Instruction.ldcInt(i));         // индекс
+            compileLiteral(elements.get(i));               // значение
+            bytecode.emit(Opcode.ARRAY_STORE);            // сохранить
+        }
+        // Массив остается на стеке
+    }
+
+    /**
+     * Скомпилировать создание массива new Type[size]
+     */
+    private void compileArrayCreation(ArrayCreationNode arrayCreation) {
+        // Скомпилировать выражение размера
+        compileExpression(arrayCreation.getSizeExpression());
+        // Создать массив динамического размера
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
+    }
+
+    /**
+     * Скомпилировать доступ к элементу массива arr[i]
+     */
+    private void compileArrayAccess(ArrayAccessNode arrayAccess) {
+        compileExpression(arrayAccess.getArray());   // массив на стек
+        compileExpression(arrayAccess.getIndex());   // индекс на стек
+        bytecode.emit(Opcode.ARRAY_LOAD);            // загрузить элемент
+    }
+
+    /**
+     * Скомпилировать доступ к свойству (например arr.length)
+     */
+    private void compileMemberAccess(MemberAccessNode memberAccess) {
+        String member = memberAccess.getMember();
+
+        if ("length".equals(member)) {
+            compileExpression(memberAccess.getObject());  // массив на стек
+            bytecode.emit(Opcode.ARRAY_LENGTH);           // получить длину
+        } else {
+            throw new CompilationException("Unknown member: " + member);
+        }
     }
 
     /**
@@ -494,62 +561,10 @@ public class Compiler {
         bytecode.emit(Instruction.ldcInt(0));
     }
 
-    /**
-     * Скомпилировать литерал массива: [1, 2, 3]
-     */
-    private void compileArrayLiteral(ArrayLiteralNode arrayLiteral) {
-        List<LiteralNode> elements = arrayLiteral.getElements();
-        int size = elements.size();
-        
-        // Загружаем размер массива на стек
-        bytecode.emit(Instruction.ldcInt(size));
-        // Создаём массив нужного размера (размер берется из стека)
-        bytecode.emit(Opcode.NEW_ARRAY);
-        
-        // Заполняем элементы массива
-        for (int i = 0; i < size; i++) {
-            // Дублируем ссылку на массив для следующей операции ARRAY_STORE
-            bytecode.emit(Opcode.DUP);
-            // Загружаем индекс
-            bytecode.emit(Instruction.ldcInt(i));
-            // Загружаем значение элемента
-            compileExpression(elements.get(i));
-            // Сохраняем: стек (array, index, value) -> (array)
-            bytecode.emit(Opcode.ARRAY_STORE);
-        }
-        // В стеке остаётся ссылка на массив
-    }
-
-    /**
-     * Скомпилировать доступ к элементу массива: arr[index]
-     */
-    private void compileArrayAccess(ArrayAccessNode arrayAccess) {
-        // Загружаем массив
-        compileExpression(arrayAccess.getArray());
-        // Загружаем индекс
-        compileExpression(arrayAccess.getIndex());
-        // ARRAY_LOAD: стек (array, index) -> (value)
-        bytecode.emit(Opcode.ARRAY_LOAD);
-    }
-
-    /**
-     * Скомпилировать доступ к свойству: arr.length
-     */
-    private void compileMemberAccess(MemberAccessNode memberAccess) {
-        String member = memberAccess.getMember();
-        
-        // Пока поддерживаем только .length для массивов
-        if ("length".equals(member)) {
-            // Загружаем объект (массив)
-            compileExpression(memberAccess.getObject());
-            // Получаем длину массива
-            bytecode.emit(Opcode.ARRAY_LENGTH);
-        } else {
-            throw new CompilationException("Unknown member: " + member);
-        }
-    }
-
     // ============ Управление областью видимости ============
+
+    // Глобальный счётчик индексов переменных
+    private int nextVariableIndex = 0;
 
     private void enterScope() {
         scopes.push(new Scope());
@@ -565,7 +580,9 @@ public class Compiler {
 
     private int declareVariable(String name) {
         Scope current = scopes.peek();
-        return Objects.requireNonNull(current).declare(name);
+        int index = nextVariableIndex++;
+        Objects.requireNonNull(current).declare(name, index);
+        return index;
     }
 
     private int getVariable(String name) {
@@ -577,19 +594,21 @@ public class Compiler {
         throw new CompilationException("Undefined variable: " + name);
     }
 
+    // Сбросить счётчик для новой функции
+    private void resetVariableIndex() {
+        nextVariableIndex = 0;
+    }
+
     // ============ Вспомогательный класс для управления областями видимости ============
 
     private static class Scope {
         private final Map<String, Integer> variables = new HashMap<>();
-        private int nextIndex = 0;
 
-        int declare(String name) {
+        void declare(String name, int index) {
             if (variables.containsKey(name)) {
                 throw new CompilationException("Variable already declared: " + name);
             }
-            int index = nextIndex++;
             variables.put(name, index);
-            return index;
         }
 
         boolean has(String name) {
@@ -605,7 +624,7 @@ public class Compiler {
         }
 
         int getVariableCount() {
-            return nextIndex;
+            return variables.size();
         }
     }
 

@@ -18,6 +18,8 @@ import java.util.Stack;
  * - Instruction Pointer (IP) - указатель на текущую инструкцию
  */
 public class VirtualMachine {
+    private static final int GC_THRESHOLD = 100; // Порог для запуска сборщика мусора
+
     private final Bytecode bytecode;
     private final Stack<Object> operandStack = new Stack<>();
     private final Stack<CallFrame> callStack = new Stack<>();
@@ -88,19 +90,19 @@ public class VirtualMachine {
                 if (a instanceof Long || b instanceof Long) {
                     return toLong(a) + toLong(b);
                 }
-                return (Integer)a + (Integer)b;
+                return (Integer) a + (Integer) b;
             });
             case SUB -> binaryNumericOp((a, b) -> {
                 if (a instanceof Long || b instanceof Long) {
                     return toLong(a) - toLong(b);
                 }
-                return (Integer)a - (Integer)b;
+                return (Integer) a - (Integer) b;
             });
             case MUL -> binaryNumericOp((a, b) -> {
                 if (a instanceof Long || b instanceof Long) {
                     return toLong(a) * toLong(b);
                 }
-                return (Integer)a * (Integer)b;
+                return (Integer) a * (Integer) b;
             });
             case DIV -> {
                 Object bObj = operandStack.pop();
@@ -111,8 +113,8 @@ public class VirtualMachine {
                     if (b == 0) throw new VMException("Division by zero");
                     operandStack.push(a / b);
                 } else {
-                    int a = (Integer)aObj;
-                    int b = (Integer)bObj;
+                    int a = (Integer) aObj;
+                    int b = (Integer) bObj;
                     if (b == 0) throw new VMException("Division by zero");
                     operandStack.push(a / b);
                 }
@@ -231,15 +233,13 @@ public class VirtualMachine {
                 Object value = operandStack.pop();
                 System.out.println(value);
             }
-            case HALT -> {
-                ip = bytecode.size(); // Остановить выполнение
-            }
+            case HALT -> ip = bytecode.size(); // Остановить выполнение
+
 
             default -> throw new VMException("Unknown opcode: " + opcode);
         }
-        
         // Запустить GC если куча слишком большая
-        if (heap.size() >= 20) {
+        if (heap.size() >= GC_THRESHOLD) {
             runGarbageCollector();
         }
     }
@@ -306,7 +306,7 @@ public class VirtualMachine {
     private void binaryNumericOp(NumericBinaryOp op) {
         Object b = operandStack.pop();
         Object a = operandStack.pop();
-        
+
         // Проверка типов - должны быть Integer или Long
         if (!(a instanceof Integer || a instanceof Long)) {
             throw new VMException("Type error: expected numeric type, got " + a.getClass().getSimpleName());
@@ -314,7 +314,7 @@ public class VirtualMachine {
         if (!(b instanceof Integer || b instanceof Long)) {
             throw new VMException("Type error: expected numeric type, got " + b.getClass().getSimpleName());
         }
-        
+
         operandStack.push(op.apply(a, b));
     }
 
@@ -345,7 +345,7 @@ public class VirtualMachine {
     private void compareNumericOp(NumericCompareOp op) {
         Object bObj = operandStack.pop();
         Object aObj = operandStack.pop();
-        
+
         if (aObj instanceof Long || bObj instanceof Long) {
             long a = toLong(aObj);
             long b = toLong(bObj);
@@ -369,37 +369,42 @@ public class VirtualMachine {
     /**
      * Снять целое число со стека
      */
-    
+
     /**
      * Запустить сборщик мусора (Mark-and-Sweep GC)
      */
     private void runGarbageCollector() {
-        List<Object> roots = new ArrayList<>();
-        
-        // Собрать корни из operand stack
-        roots.addAll(operandStack);
-        
-        // Собрать корни из всех локальных переменных в call stack
+        List<HeapObject> roots = new ArrayList<>();
+
+        // Собрать корни из operand stack (только HeapObject)
+        for (Object obj : operandStack) {
+            if (obj instanceof HeapObject heapObject) {
+                roots.add(heapObject);
+            }
+        }
+
+        // Собрать корни из всех локальных переменных в call stack (только HeapObject)
         for (CallFrame frame : callStack) {
             for (int i = 0; i < frame.getLocalCount(); i++) {
                 Object local = frame.getLocalUnsafe(i);
-                if (local != null) {
-                    roots.add(local);
+                if (local instanceof HeapObject heapObject) {
+                    roots.add(heapObject);
                 }
             }
         }
-        
-        // Собрать корни из глобального фрейма
+
+        // Собрать корни из глобального фрейма (только HeapObject)
         for (int i = 0; i < globalFrame.getLocalCount(); i++) {
             Object local = globalFrame.getLocalUnsafe(i);
-            if (local != null) {
-                roots.add(local);
+            if (local instanceof HeapObject heapObject) {
+                roots.add(heapObject);
             }
         }
-        
+
         // Запустить GC
         heap.collectGarbage(roots);
     }
+
     private int popInt() {
         Object value = operandStack.pop();
         if (!(value instanceof Integer)) {

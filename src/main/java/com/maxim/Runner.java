@@ -16,7 +16,7 @@ import java.util.List;
 public class Runner {
 
     // файл должен лежать в корне проекта
-    private static final String SOURCE_FILE = "task1_factorial.lang";
+    private static final String SOURCE_FILE = "task2_sortArray.lang";
 
     public static void main(String[] args) {
         try {

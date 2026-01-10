@@ -1,6 +1,8 @@
 package com.maxim.vm;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 public class Heap {
@@ -15,31 +17,33 @@ public class Heap {
         return objects.size();
     }
     
-    public void collectGarbage(List<Object> roots) {
+    public void collectGarbage(List<HeapObject> roots) {
         for (HeapObject obj : objects) {
             obj.unmark();
         }
 
-        for (Object root : roots) {
-            markObject((HeapObject) root);
+        for (HeapObject root : roots) {
+            markObject(root);
         }
         
         objects.removeIf(obj -> !obj.isMarked());
     }
-    
+
     private void markObject(HeapObject obj) {
-        if (obj == null || obj.isMarked()) {
-            return;
-        }
-        
-        obj.mark();
-        
-        if (obj instanceof ArrayObject) {
-            ArrayObject array = (ArrayObject) obj;
-            for (int i = 0; i < array.getLength(); i++) {
-                Object element = array.get(i);
-                if (element instanceof HeapObject) {
-                    markObject((HeapObject) element);
+        Deque<HeapObject> stack = new ArrayDeque<>();
+        stack.push(obj);
+
+        while (!stack.isEmpty()) {
+            HeapObject current = stack.pop();
+            if (current.isMarked()) continue;
+
+            current.mark();
+
+            if (current instanceof ArrayObject arr) {
+                for (int i = 0; i < arr.getLength(); i++) {
+                    if (arr.get(i) instanceof HeapObject ho) {
+                        stack.push(ho);
+                    }
                 }
             }
         }

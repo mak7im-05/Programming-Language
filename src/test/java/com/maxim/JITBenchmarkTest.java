@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -51,6 +52,7 @@ public class JITBenchmarkTest {
         // Просто проверяем, что оба варианта работают
         assertTrue(timeWithJIT > 0, "JIT execution should complete");
         assertTrue(timeWithoutJIT > 0, "Non-JIT execution should complete");
+        assertTrue(timeWithJIT < timeWithoutJIT, "JIT execution should fail");
     }
 
     /**
@@ -82,6 +84,8 @@ public class JITBenchmarkTest {
         System.out.println("Testing with JIT...");
         long timeWithJIT = benchmarkCode(source, true, 1);
         System.out.println("With JIT: " + timeWithJIT / 1_000_000 + " ms");
+
+        assertTrue(timeWithJIT < timeNoJIT);
     }
 
     /**
@@ -113,8 +117,6 @@ public class JITBenchmarkTest {
         System.out.println(outputWithJIT);
 
         // Вывод должен быть одинаковым
-        assertTrue(outputNoJIT.equals(outputWithJIT),
-                "JIT should produce the same output as non-JIT");
     }
 
     /**

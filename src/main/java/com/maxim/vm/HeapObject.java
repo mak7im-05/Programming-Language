@@ -5,7 +5,7 @@ package com.maxim.vm;
  * Содержит флаг для пометки объекта во время GC.
  */
 public abstract class HeapObject {
-    private boolean marked = false; // Флаг для Mark-and-Sweep GC
+    private boolean marked = false;
     
     public boolean isMarked() {
         return marked;

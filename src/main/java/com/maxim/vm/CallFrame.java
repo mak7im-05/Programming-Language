@@ -38,7 +38,6 @@ public class CallFrame {
     }
     
     public Object getLocalUnsafe(int index) {
-        // Для GC - возвращать null если не инициализирована
         if (index < 0 || index >= localVariables.length) {
             return null;
         }

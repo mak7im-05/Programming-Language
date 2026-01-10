@@ -18,6 +18,8 @@ import java.util.Stack;
  * - Instruction Pointer (IP) - указатель на текущую инструкцию
  */
 public class VirtualMachine {
+    private static final int GC_THRESHOLD = 100; // Порог для запуска сборщика мусора
+    
     private final Bytecode bytecode;
     private final Stack<Object> operandStack = new Stack<>();
     private final Stack<CallFrame> callStack = new Stack<>();
@@ -196,6 +198,11 @@ public class VirtualMachine {
                 int size = popInt();
                 ArrayObject array = heap.allocate(new ArrayObject(size));
                 operandStack.push(array);
+                
+                // Запустить GC если куча слишком большая
+                if (heap.size() >= GC_THRESHOLD) {
+                    runGarbageCollector();
+                }
             }
             case ARRAY_LOAD -> {
                 int index = popInt();
@@ -236,11 +243,6 @@ public class VirtualMachine {
             }
 
             default -> throw new VMException("Unknown opcode: " + opcode);
-        }
-        
-        // Запустить GC если куча слишком большая
-        if (heap.size() >= 20) {
-            runGarbageCollector();
         }
     }
 
@@ -376,23 +378,27 @@ public class VirtualMachine {
     private void runGarbageCollector() {
         List<Object> roots = new ArrayList<>();
         
-        // Собрать корни из operand stack
-        roots.addAll(operandStack);
+        // Собрать корни из operand stack (только HeapObject)
+        for (Object obj : operandStack) {
+            if (obj instanceof HeapObject) {
+                roots.add(obj);
+            }
+        }
         
-        // Собрать корни из всех локальных переменных в call stack
+        // Собрать корни из всех локальных переменных в call stack (только HeapObject)
         for (CallFrame frame : callStack) {
             for (int i = 0; i < frame.getLocalCount(); i++) {
                 Object local = frame.getLocalUnsafe(i);
-                if (local != null) {
+                if (local instanceof HeapObject) {
                     roots.add(local);
                 }
             }
         }
         
-        // Собрать корни из глобального фрейма
+        // Собрать корни из глобального фрейма (только HeapObject)
         for (int i = 0; i < globalFrame.getLocalCount(); i++) {
             Object local = globalFrame.getLocalUnsafe(i);
-            if (local != null) {
+            if (local instanceof HeapObject) {
                 roots.add(local);
             }
         }

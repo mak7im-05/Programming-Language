@@ -6,6 +6,8 @@ import com.maxim.bytecode.Instruction;
 import com.maxim.bytecode.Opcode;
 import com.maxim.exception.VMException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Stack;
 
 /**
@@ -16,10 +18,13 @@ import java.util.Stack;
  * - Instruction Pointer (IP) - указатель на текущую инструкцию
  */
 public class VirtualMachine {
+    private static final int GC_THRESHOLD = 100; // Порог для запуска сборщика мусора
+
     private final Bytecode bytecode;
     private final Stack<Object> operandStack = new Stack<>();
     private final Stack<CallFrame> callStack = new Stack<>();
     private final CallFrame globalFrame; // Глобальный фрейм для переменных вне функций
+    private final Heap heap = new Heap(); // Куча для динамических объектов
     private int ip = 0; // Instruction pointer
 
     public VirtualMachine(Bytecode bytecode) {
@@ -71,13 +76,13 @@ public class VirtualMachine {
             // === Переменные ===
             case LOAD -> {
                 int index = instr.getParametersAsInt2();
-                Object value = getCurrentFrame().getLocal(index);
+                Object value = getCurrentFrame().getLocalVariable(index);
                 operandStack.push(value);
             }
             case STORE -> {
                 int index = instr.getParametersAsInt2();
                 Object value = operandStack.pop();
-                getCurrentFrame().setLocal(index, value);
+                getCurrentFrame().setLocalVariables(index, value);
             }
 
             // === Арифметические операции ===
@@ -85,19 +90,19 @@ public class VirtualMachine {
                 if (a instanceof Long || b instanceof Long) {
                     return toLong(a) + toLong(b);
                 }
-                return (Integer)a + (Integer)b;
+                return (Integer) a + (Integer) b;
             });
             case SUB -> binaryNumericOp((a, b) -> {
                 if (a instanceof Long || b instanceof Long) {
                     return toLong(a) - toLong(b);
                 }
-                return (Integer)a - (Integer)b;
+                return (Integer) a - (Integer) b;
             });
             case MUL -> binaryNumericOp((a, b) -> {
                 if (a instanceof Long || b instanceof Long) {
                     return toLong(a) * toLong(b);
                 }
-                return (Integer)a * (Integer)b;
+                return (Integer) a * (Integer) b;
             });
             case DIV -> {
                 Object bObj = operandStack.pop();
@@ -108,8 +113,8 @@ public class VirtualMachine {
                     if (b == 0) throw new VMException("Division by zero");
                     operandStack.push(a / b);
                 } else {
-                    int a = (Integer)aObj;
-                    int b = (Integer)bObj;
+                    int a = (Integer) aObj;
+                    int b = (Integer) bObj;
                     if (b == 0) throw new VMException("Division by zero");
                     operandStack.push(a / b);
                 }
@@ -182,10 +187,55 @@ public class VirtualMachine {
             }
 
             // === Работа со стеком ===
-            case POP -> operandStack. pop();
+            case POP -> operandStack.pop();
             case DUP -> {
                 Object value = operandStack.peek();
                 operandStack.push(value);
+            }
+
+            // === Работа с массивами ===
+            case NEW_ARRAY -> {
+                // Размер берется из параметров инструкции, а не из стека
+                int size = instr.getParametersAsInt2();
+                if (size < 0) {
+                    throw new VMException("Array size cannot be negative: " + size);
+                }
+                ArrayObject array = heap.allocate(new ArrayObject(size));
+                operandStack.push(array);
+            }
+            case NEW_ARRAY_DYN -> {
+                // Размер берется из стека
+                int size = popInt();
+                if (size < 0) {
+                    throw new VMException("Array size cannot be negative: " + size);
+                }
+                ArrayObject array = heap.allocate(new ArrayObject(size));
+                operandStack.push(array);
+            }
+            case ARRAY_LOAD -> {
+                int index = popInt();
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject array)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                Object value = array.get(index);
+                operandStack.push(value);
+            }
+            case ARRAY_STORE -> {
+                Object value = operandStack.pop();
+                int index = popInt();
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject array)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                array.set(index, value);
+            }
+            case ARRAY_LENGTH -> {
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject array)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                operandStack.push(array.getLength());
             }
 
             // === Встроенные функции ===
@@ -193,11 +243,12 @@ public class VirtualMachine {
                 Object value = operandStack.pop();
                 System.out.println(value);
             }
-            case HALT -> {
-                ip = bytecode.size(); // Остановить выполнение
-            }
 
             default -> throw new VMException("Unknown opcode: " + opcode);
+        }
+        // Запустить GC если куча слишком большая
+        if (heap.size() >= GC_THRESHOLD) {
+            runGarbageCollector();
         }
     }
 
@@ -216,7 +267,7 @@ public class VirtualMachine {
 
         // Сохранить параметры как локальные переменные
         for (int i = 0; i < params.length; i++) {
-            frame.setLocal(i, params[i]);
+            frame.setLocalVariables(i, params[i]);
         }
 
         callStack.push(frame);
@@ -263,7 +314,7 @@ public class VirtualMachine {
     private void binaryNumericOp(NumericBinaryOp op) {
         Object b = operandStack.pop();
         Object a = operandStack.pop();
-        
+
         // Проверка типов - должны быть Integer или Long
         if (!(a instanceof Integer || a instanceof Long)) {
             throw new VMException("Type error: expected numeric type, got " + a.getClass().getSimpleName());
@@ -271,7 +322,7 @@ public class VirtualMachine {
         if (!(b instanceof Integer || b instanceof Long)) {
             throw new VMException("Type error: expected numeric type, got " + b.getClass().getSimpleName());
         }
-        
+
         operandStack.push(op.apply(a, b));
     }
 
@@ -302,7 +353,7 @@ public class VirtualMachine {
     private void compareNumericOp(NumericCompareOp op) {
         Object bObj = operandStack.pop();
         Object aObj = operandStack.pop();
-        
+
         if (aObj instanceof Long || bObj instanceof Long) {
             long a = toLong(aObj);
             long b = toLong(bObj);
@@ -326,6 +377,42 @@ public class VirtualMachine {
     /**
      * Снять целое число со стека
      */
+
+    /**
+     * Запустить сборщик мусора (Mark-and-Sweep GC)
+     */
+    private void runGarbageCollector() {
+        List<HeapObject> roots = new ArrayList<>();
+
+        // Собрать корни из operand stack (только HeapObject)
+        for (Object obj : operandStack) {
+            if (obj instanceof HeapObject heapObject) {
+                roots.add(heapObject);
+            }
+        }
+
+        // Собрать корни из всех локальных переменных в call stack (только HeapObject)
+        for (CallFrame frame : callStack) {
+            for (int i = 0; i < frame.getLocalCount(); i++) {
+                Object local = frame.getLocalVariableUnsafe(i);
+                if (local instanceof HeapObject heapObject) {
+                    roots.add(heapObject);
+                }
+            }
+        }
+
+        // Собрать корни из глобального фрейма (только HeapObject)
+        for (int i = 0; i < globalFrame.getLocalCount(); i++) {
+            Object local = globalFrame.getLocalVariableUnsafe(i);
+            if (local instanceof HeapObject heapObject) {
+                roots.add(heapObject);
+            }
+        }
+
+        // Запустить GC
+        heap.collectGarbage(roots);
+    }
+
     private int popInt() {
         Object value = operandStack.pop();
         if (!(value instanceof Integer)) {
@@ -365,6 +452,17 @@ public class VirtualMachine {
             throw new VMException("Type error: expected boolean, got " + value.getClass().getSimpleName());
         }
         return (Boolean) value;
+    }
+
+    /**
+     * Снять массив со стека
+     */
+    private Object[] popArray() {
+        Object value = operandStack.pop();
+        if (!(value instanceof Object[])) {
+            throw new VMException("Type error: expected array, got " + value.getClass().getSimpleName());
+        }
+        return (Object[]) value;
     }
 
     // === Функциональные интерфейсы ===

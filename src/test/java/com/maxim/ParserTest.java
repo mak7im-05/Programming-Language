@@ -292,7 +292,7 @@ public class ParserTest {
         assertEquals(1, func.getParams().size());
         ParameterNode param = func.getParams().getFirst();
         assertEquals("n", param.name());
-        assertEquals(TokenType.INT, param.type());
+        assertEquals("int", param.type());
 
         BlockNode body = func.getBody();
         assertEquals(1, body.getStatements().size());

@@ -374,6 +374,115 @@ public class CompilerTest {
         assertNotNull(bytecode.getInstructions());
     }
 
+    // ============ Массивы ============
+
+    @Test
+    void testCompileArrayLiteral() {
+        String code = """
+                int[] arr = [1, 2, 3];
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться массив");
+        assertTrue(hasOpcode(bytecode, Opcode.ARRAY_STORE), "элементы должны сохраняться в массив");
+        assertTrue(hasOpcode(bytecode, Opcode.DUP), "должна дублироваться ссылка на массив");
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_INT), "должны загружаться значения элементов");
+        assertTrue(hasOpcode(bytecode, Opcode.STORE), "массив должен сохраняться в переменной");
+    }
+
+    @Test
+    void testCompileArrayAccess() {
+        String code = """
+                int[] arr = [1, 2, 3];
+                int x = arr[0];
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться массив");
+        assertTrue(hasOpcode(bytecode, Opcode.ARRAY_LOAD), "должен быть доступ к элементу массива");
+        assertTrue(hasOpcode(bytecode, Opcode.LOAD), "должна загружаться переменная arr");
+        assertTrue(hasOpcode(bytecode, Opcode.STORE), "значение должно сохраняться в x");
+    }
+
+    @Test
+    void testCompileArrayElementAssignment() {
+        String code = """
+                int[] arr = [1, 2, 3];
+                arr[0] = 10;
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться массив");
+        assertTrue(hasOpcode(bytecode, Opcode.ARRAY_STORE), "должно быть присваивание элементу массива");
+        assertTrue(hasOpcode(bytecode, Opcode.LOAD), "должен загружаться массив arr");
+        assertTrue(hasOpcode(bytecode, Opcode.LDC_INT), "должен загружаться индекс и значение");
+    }
+
+    @Test
+    void testCompileArrayLength() {
+        String code = """
+                int[] arr = [1, 2, 3];
+                int len = arr.length;
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться массив");
+        assertTrue(hasOpcode(bytecode, Opcode.ARRAY_LENGTH), "должен быть доступ к длине массива");
+        assertTrue(hasOpcode(bytecode, Opcode.LOAD), "должен загружаться массив arr");
+        assertTrue(hasOpcode(bytecode, Opcode.STORE), "длина должна сохраняться в len");
+    }
+
+    @Test
+    void testCompileEmptyArray() {
+        String code = """
+                int[] arr = [];
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться пустой массив");
+        assertTrue(hasOpcode(bytecode, Opcode.STORE), "массив должен сохраняться в переменной");
+        assertFalse(hasOpcode(bytecode, Opcode.ARRAY_STORE), "не должно быть сохранения элементов в пустом массиве");
+    }
+
+    @Test
+    void testCompileArrayInLoop() {
+        String code = """
+                int[] arr = [1, 2, 3];
+                for (int i = 0; i < 3; i = i + 1) {
+                    print(arr[i]);
+                }
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться массив");
+        assertTrue(hasOpcode(bytecode, Opcode.ARRAY_LOAD), "должен быть доступ к элементу в цикле");
+        assertTrue(hasOpcode(bytecode, Opcode.JMP_FALSE), "должен быть цикл");
+        assertTrue(hasOpcode(bytecode, Opcode.JMP), "должен быть переход назад");
+        assertTrue(hasOpcode(bytecode, Opcode.PRINT), "должна вызываться print");
+        assertTrue(hasOpcode(bytecode, Opcode.ADD), "должен быть инкремент i");
+        assertTrue(hasOpcode(bytecode, Opcode.LT), "должно быть сравнение i < 3");
+    }
+
+    @Test
+    void testCompileNestedArrayAccess() {
+        String code = """
+                int[] arr = [10, 20, 30];
+                int x = arr[1];
+                int y = arr[x];
+                """;
+        Bytecode bytecode = compile(code);
+
+        assertTrue(hasOpcode(bytecode, Opcode.ARRAY_LOAD), "должен быть доступ к элементу массива");
+        assertTrue(hasOpcode(bytecode, Opcode.NEW_ARRAY), "должен создаваться массив");
+        assertTrue(hasOpcode(bytecode, Opcode.LOAD), "должны загружаться переменные");
+        
+        // Проверяем что ARRAY_LOAD встречается минимум 2 раза (для arr[1] и arr[x])
+        long arrayLoadCount = bytecode.getInstructions().stream()
+            .filter(inst -> inst.getOpcode() == Opcode.ARRAY_LOAD)
+            .count();
+        assertTrue(arrayLoadCount >= 2, "должно быть минимум 2 обращения к массиву");
+    } 
+     
     @Test
     void testBytecodeDefaultValue() {
         Bytecode bytecode = compile("int x; long a; boolean b; string s;");

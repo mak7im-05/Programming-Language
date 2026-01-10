@@ -117,6 +117,43 @@ public class JITBenchmarkTest {
                 "JIT should produce the same output as non-JIT");
     }
 
+    /**
+     * Тест для проверки loop unrolling оптимизации
+     * Проверяет, что небольшие циклы с известными границами разворачиваются
+     */
+    @Test
+    public void testLoopUnrolling() {
+        System.out.println("\n=== JIT Loop Unrolling Test ===");
+
+        String source = """
+                // Функция с небольшим циклом (должна быть развернута)
+                int sumSmallLoop() {
+                    int sum = 0;
+                    for (int i = 0; i < 5; i = i + 1) {
+                        sum = sum + i;
+                    }
+                    return sum;
+                }
+
+                // Вызываем функцию много раз, чтобы она стала "горячей"
+                for (int i = 0; i < 60; i = i + 1) {
+                    sumSmallLoop();
+                }
+
+                print(sumSmallLoop());
+                """;
+
+        // Выполняем с JIT - должна произойти развертка цикла
+        System.out.println("Executing with JIT (should trigger loop unrolling):");
+        String outputWithJIT = captureOutput(source, true);
+        System.out.println("Output: " + outputWithJIT.trim());
+
+        // Проверяем корректность результата (0+1+2+3+4 = 10)
+        assertTrue(outputWithJIT.contains("10"), "Loop unrolling should produce correct result");
+
+        System.out.println("\nTest passed: Loop unrolling maintains correctness");
+    }
+
     private long benchmarkCode(String source, boolean enableJIT, int iterations) {
         long totalTime = 0;
 

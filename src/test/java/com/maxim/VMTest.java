@@ -146,7 +146,7 @@ public class VMTest {
         // Создать массив размера 5 и вывести его длину
         Bytecode bytecode = new Bytecode();
         bytecode.emit(Instruction.ldcInt(5));        // размер
-        bytecode.emit(Opcode.NEW_ARRAY);             // создать массив
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);             // создать массив
         bytecode.emit(Opcode.ARRAY_LENGTH);          // получить длину
         bytecode.emit(Opcode.PRINT);                 // вывести
         bytecode.emit(Opcode.HALT);
@@ -164,7 +164,7 @@ public class VMTest {
         // arr[2] = 42; print arr[2]
         Bytecode bytecode = new Bytecode();
         bytecode.emit(Instruction.ldcInt(5));        // размер массива
-        bytecode.emit(Opcode.NEW_ARRAY);             // создать массив
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);             // создать массив
         bytecode.emit(Instruction.store(0));         // сохранить в переменную 0
         
         // arr[2] = 42
@@ -193,7 +193,7 @@ public class VMTest {
         // Создать массив [10, 20, 30] и вывести все элементы
         Bytecode bytecode = new Bytecode();
         bytecode.emit(Instruction.ldcInt(3));        // размер массива
-        bytecode.emit(Opcode.NEW_ARRAY);             // создать массив
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);             // создать массив
         bytecode.emit(Instruction.store(0));         // сохранить в переменную 0
         
         // arr[0] = 10
@@ -251,7 +251,7 @@ public class VMTest {
         // Попытка обратиться к arr[10] когда размер 5
         Bytecode bytecode = new Bytecode();
         bytecode.emit(Instruction.ldcInt(5));
-        bytecode.emit(Opcode.NEW_ARRAY);
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Instruction.ldcInt(10));       // недопустимый индекс
         bytecode.emit(Opcode.ARRAY_LOAD);
         bytecode.emit(Opcode.HALT);

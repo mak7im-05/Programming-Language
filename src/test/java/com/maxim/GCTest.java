@@ -37,7 +37,7 @@ public class GCTest {
         
         // int[] temp = [1, 2, 3]
         bytecode.emit(Instruction.ldcInt(3));
-        bytecode.emit(Opcode.NEW_ARRAY);
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Opcode.DUP);
         bytecode.emit(Instruction.ldcInt(0));
         bytecode.emit(Instruction.ldcInt(1));
@@ -87,7 +87,7 @@ public class GCTest {
         
         // int[] permanent = [10, 20, 30]
         bytecode.emit(Instruction.ldcInt(3));
-        bytecode.emit(Opcode.NEW_ARRAY);
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Opcode.DUP);
         bytecode.emit(Instruction.ldcInt(0));
         bytecode.emit(Instruction.ldcInt(10));
@@ -116,7 +116,7 @@ public class GCTest {
         
         // создать временный массив
         bytecode.emit(Instruction.ldcInt(5));
-        bytecode.emit(Opcode.NEW_ARRAY);
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Opcode.POP); // выбросить (garbage)
         
         bytecode.emit(Instruction.load(1));
@@ -152,7 +152,7 @@ public class GCTest {
         
         // int[] inner = [5, 10, 15]
         bytecode.emit(Instruction.ldcInt(3));
-        bytecode.emit(Opcode.NEW_ARRAY);
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Opcode.DUP);
         bytecode.emit(Instruction.ldcInt(0));
         bytecode.emit(Instruction.ldcInt(5));
@@ -180,7 +180,7 @@ public class GCTest {
         bytecode.emit(Instruction.jmpFalse(0));
         
         bytecode.emit(Instruction.ldcInt(2));
-        bytecode.emit(Opcode.NEW_ARRAY);
+        bytecode.emit(Opcode.NEW_ARRAY_DYN);
         bytecode.emit(Opcode.POP);
         
         bytecode.emit(Instruction.load(1));

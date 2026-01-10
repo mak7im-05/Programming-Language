@@ -5,6 +5,9 @@ import com.maxim.bytecode.FunctionMetadata;
 import com.maxim.bytecode.Instruction;
 import com.maxim.bytecode.Opcode;
 import com.maxim.exception.VMException;
+import com.maxim.jit.JITCompiler;
+import com.maxim.jit.OptimizedCode;
+import com.maxim.jit.Profiler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +19,7 @@ import java.util.Stack;
  * - Operand Stack - стек операндов для вычислений
  * - Call Stack - стек вызовов для функций и локальных переменных
  * - Instruction Pointer (IP) - указатель на текущую инструкцию
+ * - JIT Compiler - оптимизация горячего кода
  */
 public class VirtualMachine {
     private static final int GC_THRESHOLD = 100; // Порог для запуска сборщика мусора
@@ -25,12 +29,29 @@ public class VirtualMachine {
     private final Stack<CallFrame> callStack = new Stack<>();
     private final CallFrame globalFrame; // Глобальный фрейм для переменных вне функций
     private final Heap heap = new Heap(); // Куча для динамических объектов
+    private final Profiler profiler; // Профилировщик для JIT
+    private final JITCompiler jitCompiler; // JIT компилятор
+    private final boolean jitEnabled;
     private int ip = 0; // Instruction pointer
 
     public VirtualMachine(Bytecode bytecode) {
+        this(bytecode, true); // JIT включен по умолчанию
+    }
+
+    public VirtualMachine(Bytecode bytecode, boolean enableJIT) {
         this.bytecode = bytecode;
-        // Создать глобальный фрейм с большим количеством переменных
         this.globalFrame = new CallFrame(0, 256);
+        this.jitEnabled = enableJIT;
+        this.profiler = new Profiler(50); // Порог для JIT компиляции: 50 вызовов
+        this.jitCompiler = new JITCompiler(profiler);
+
+        if (enableJIT) {
+            // Регистрируем все функции для профилирования
+            for (FunctionMetadata func : bytecode.getFunctions()) {
+                profiler.registerFunction(func.name(), func.startAddress(),
+                    func.startAddress() + 100); // Примерная длина
+            }
+        }
     }
 
     /**
@@ -175,7 +196,28 @@ public class VirtualMachine {
             case CALL -> {
                 int functionIndex = instr.getParametersAsInt2();
                 FunctionMetadata func = bytecode.getFunctionByIndex(functionIndex);
-                callFunction(func);
+
+                // JIT: Профилирование и компиляция горячих функций
+                if (jitEnabled) {
+                    long startTime = System.nanoTime();
+                    callFunction(func);
+                    long endTime = System.nanoTime();
+
+                    profiler.recordFunctionExecution(func.name(), endTime - startTime);
+
+                    // Проверить, стала ли функция горячей и нужно ли её компилировать
+                    if (profiler.isHot(func.name()) && !jitCompiler.isCompiled(func.name())) {
+                        OptimizedCode optimized = jitCompiler.compile(
+                            func.name(),
+                            bytecode,
+                            func.startAddress(),
+                            func.startAddress() + 100 // Примерная длина
+                        );
+                        // Оптимизированный код сохранен в компиляторе
+                    }
+                } else {
+                    callFunction(func);
+                }
             }
             case RET -> {
                 returnFromFunction();

@@ -195,17 +195,32 @@ public class VirtualMachine {
 
             // === Работа с массивами ===
             case NEW_ARRAY -> {
-                int size = popInt();
+                // Размер берется из параметров инструкции, а не из стека
+                int size = instr.getParametersAsInt2();
+                if (size < 0) {
+                    throw new VMException("Array size cannot be negative: " + size);
+                }
                 ArrayObject array = heap.allocate(new ArrayObject(size));
                 operandStack.push(array);
+
+                // Запустить GC если куча слишком большая
+                if (heap.size() >= GC_THRESHOLD) {
+                    runGarbageCollector();
+                }
             }
             case NEW_ARRAY_DYN -> {
+                // Размер берется из стека
                 int size = popInt();
                 if (size < 0) {
                     throw new VMException("Array size cannot be negative: " + size);
                 }
-                Object[] array = new Object[size];
+                ArrayObject array = heap.allocate(new ArrayObject(size));
                 operandStack.push(array);
+
+                // Запустить GC если куча слишком большая
+                if (heap.size() >= GC_THRESHOLD) {
+                    runGarbageCollector();
+                }
             }
             case ARRAY_LOAD -> {
                 int index = popInt();

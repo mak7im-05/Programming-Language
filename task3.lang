@@ -2,7 +2,7 @@ int n = 10000;
 boolean[] isPrime = new boolean[n + 1];
 
 // считаем, что все простые
-for (int i = 0; i <= n; i++) {
+for (int i = 0; i <= n; i = i + 1) {
     isPrime[i] = true;
 }
 
@@ -10,9 +10,9 @@ isPrime[0] = false;
 isPrime[1] = false;
 
 // решето Эратосфена
-for (int p = 2; p * p <= n; p++) {
+for (int p = 2; p * p <= n; p = p + 1) {
     if (isPrime[p]) {
-        for (int i = p * p; i <= n; i += p) {
+        for (int i = p * p; i <= n; i = i + p) {
             isPrime[i] = false;
         }
     }
@@ -20,9 +20,9 @@ for (int p = 2; p * p <= n; p++) {
 
 // считаем количество простых
 int count = 0;
-for (int i = 2; i <= n; i++) {
+for (int i = 2; i <= n; i = i + 1) {
     if (isPrime[i]) {
-        count++;
+        count = count + 1;
     }
 }
 

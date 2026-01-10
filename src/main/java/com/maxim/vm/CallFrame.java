@@ -19,14 +19,14 @@ public class CallFrame {
         return returnAddress;
     }
 
-    public void setLocal(int index, Object value) {
+    public void setLocalVariables(int index, Object value) {
         if (index < 0 || index >= localVariables.length) {
             throw new VMException("Local variable index out of bounds: " + index);
         }
         localVariables[index] = value;
     }
 
-    public Object getLocal(int index) {
+    public Object getLocalVariable(int index) {
         if (index < 0 || index >= localVariables.length) {
             throw new VMException("Local variable index out of bounds: " + index);
         }
@@ -37,7 +37,7 @@ public class CallFrame {
         return value;
     }
     
-    public Object getLocalUnsafe(int index) {
+    public Object getLocalVariableUnsafe(int index) {
         if (index < 0 || index >= localVariables.length) {
             return null;
         }

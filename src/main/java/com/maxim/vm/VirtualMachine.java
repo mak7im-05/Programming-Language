@@ -76,13 +76,13 @@ public class VirtualMachine {
             // === Переменные ===
             case LOAD -> {
                 int index = instr.getParametersAsInt2();
-                Object value = getCurrentFrame().getLocal(index);
+                Object value = getCurrentFrame().getLocalVariable(index);
                 operandStack.push(value);
             }
             case STORE -> {
                 int index = instr.getParametersAsInt2();
                 Object value = operandStack.pop();
-                getCurrentFrame().setLocal(index, value);
+                getCurrentFrame().setLocalVariables(index, value);
             }
 
             // === Арифметические операции ===
@@ -259,7 +259,7 @@ public class VirtualMachine {
 
         // Сохранить параметры как локальные переменные
         for (int i = 0; i < params.length; i++) {
-            frame.setLocal(i, params[i]);
+            frame.setLocalVariables(i, params[i]);
         }
 
         callStack.push(frame);
@@ -386,7 +386,7 @@ public class VirtualMachine {
         // Собрать корни из всех локальных переменных в call stack (только HeapObject)
         for (CallFrame frame : callStack) {
             for (int i = 0; i < frame.getLocalCount(); i++) {
-                Object local = frame.getLocalUnsafe(i);
+                Object local = frame.getLocalVariableUnsafe(i);
                 if (local instanceof HeapObject heapObject) {
                     roots.add(heapObject);
                 }
@@ -395,7 +395,7 @@ public class VirtualMachine {
 
         // Собрать корни из глобального фрейма (только HeapObject)
         for (int i = 0; i < globalFrame.getLocalCount(); i++) {
-            Object local = globalFrame.getLocalUnsafe(i);
+            Object local = globalFrame.getLocalVariableUnsafe(i);
             if (local instanceof HeapObject heapObject) {
                 roots.add(heapObject);
             }

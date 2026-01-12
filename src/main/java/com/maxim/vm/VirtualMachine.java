@@ -6,11 +6,14 @@ import com.maxim.bytecode.Instruction;
 import com.maxim.bytecode.Opcode;
 import com.maxim.exception.VMException;
 import com.maxim.jit.JITCompiler;
+import com.maxim.jit.MemoizationCache;
 import com.maxim.jit.OptimizedCode;
 import com.maxim.jit.Profiler;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Stack;
 
 /**
@@ -31,8 +34,23 @@ public class VirtualMachine {
     private final Heap heap = new Heap(); // Куча для динамических объектов
     private final Profiler profiler; // Профилировщик для JIT
     private final JITCompiler jitCompiler; // JIT компилятор
+    private final MemoizationCache memoCache; // Кеш для мемоизации
     private final boolean jitEnabled;
     private int ip = 0; // Instruction pointer
+
+    // Для мемоизации: отслеживаем вызовы функций
+    private String lastCalledFunction = null;
+    private List<Object> lastFunctionArgs = null;
+
+    // Кеш для проверки массивов в параметрах функций
+    private final Map<String, Boolean> functionHasArraysCache = new HashMap<>();
+
+    // Отслеживание эффективности мемоизации
+    private final Map<String, Integer> memoizationHits = new HashMap<>();
+    private final Map<String, Integer> memoizationMisses = new HashMap<>();
+    private final Map<String, Boolean> memoizationEnabled = new HashMap<>();
+    private static final int MEMOIZATION_EVALUATION_COUNT = 50; // Оценить после 50 вызовов
+    private static final double MEMOIZATION_MIN_HIT_RATE = 0.05; // Минимум 5% hit rate
 
     public VirtualMachine(Bytecode bytecode) {
         this(bytecode, true); // JIT включен по умолчанию
@@ -42,8 +60,9 @@ public class VirtualMachine {
         this.bytecode = bytecode;
         this.globalFrame = new CallFrame(0, 256);
         this.jitEnabled = enableJIT;
-        this.profiler = new Profiler(50); // Порог для JIT компиляции: 50 вызовов
+        this.profiler = new Profiler(10); // Порог для JIT компиляции: 10 вызовов
         this.jitCompiler = new JITCompiler(profiler);
+        this.memoCache = new MemoizationCache(); // Кеш для мемоизации
 
         if (enableJIT) {
             // Регистрируем все функции для профилирования
@@ -51,6 +70,12 @@ public class VirtualMachine {
                 profiler.registerFunction(func.name(), func.startAddress(),
                     func.startAddress() + 100); // Примерная длина
             }
+
+            // Примечание: Оптимизация глобального кода отключена
+            // Для максимальной производительности оборачивайте код в функции
+        } else {
+            // Если JIT выключен, то и мемоизация тоже
+            memoCache.setEnabled(false);
         }
     }
 
@@ -197,23 +222,107 @@ public class VirtualMachine {
                 int functionIndex = instr.getParametersAsInt2();
                 FunctionMetadata func = bytecode.getFunctionByIndex(functionIndex);
 
-                // JIT: Профилирование и компиляция горячих функций
+                // JIT: Мемоизация + Профилирование
                 if (jitEnabled) {
-                    long startTime = System.nanoTime();
-                    callFunction(func);
-                    long endTime = System.nanoTime();
+                    // Проверяем, есть ли массивы в параметрах (с кешированием)
+                    Boolean hasArrayParamsCached = functionHasArraysCache.get(func.name());
+                    boolean hasArrayParams;
 
-                    profiler.recordFunctionExecution(func.name(), endTime - startTime);
+                    if (hasArrayParamsCached == null) {
+                        // Первый вызов - проверяем и кешируем
+                        hasArrayParams = hasArrayParameters(func.parameterCount());
+                        functionHasArraysCache.put(func.name(), hasArrayParams);
+                    } else {
+                        hasArrayParams = hasArrayParamsCached;
+                    }
 
-                    // Проверить, стала ли функция горячей и нужно ли её компилировать
-                    if (profiler.isHot(func.name()) && !jitCompiler.isCompiled(func.name())) {
-                        OptimizedCode optimized = jitCompiler.compile(
-                            func.name(),
-                            bytecode,
-                            func.startAddress(),
-                            func.startAddress() + 100 // Примерная длина
-                        );
-                        // Оптимизированный код сохранен в компиляторе
+                    if (!hasArrayParams) {
+                        // Проверяем, не отключена ли мемоизация для этой функции
+                        Boolean memoEnabled = memoizationEnabled.get(func.name());
+                        if (memoEnabled == null) {
+                            memoEnabled = true; // По умолчанию включена
+                            memoizationEnabled.put(func.name(), true);
+                        }
+
+                        if (memoEnabled) {
+                            // МЕМОИЗАЦИЯ только для функций БЕЗ массивов
+                            List<Object> args = collectFunctionArgs(func.parameterCount());
+                            Object cachedResult = memoCache.get(func.name(), args);
+
+                            if (cachedResult != null) {
+                                // CACHE HIT! Удаляем аргументы и возвращаем результат
+                                int hits = memoizationHits.getOrDefault(func.name(), 0) + 1;
+                                memoizationHits.put(func.name(), hits);
+
+                                for (int i = 0; i < func.parameterCount(); i++) {
+                                    operandStack.pop();
+                                }
+                                operandStack.push(cachedResult);
+                            } else {
+                                // CACHE MISS
+                                int misses = memoizationMisses.getOrDefault(func.name(), 0) + 1;
+                                memoizationMisses.put(func.name(), misses);
+
+                                int hits = memoizationHits.getOrDefault(func.name(), 0);
+                                int total = hits + misses;
+
+                                // После N вызовов проверяем hit rate
+                                if (total >= MEMOIZATION_EVALUATION_COUNT) {
+                                    double hitRate = (double) hits / total;
+                                    if (hitRate < MEMOIZATION_MIN_HIT_RATE) {
+                                        // Hit rate слишком низкий - отключаем мемоизацию
+                                        memoizationEnabled.put(func.name(), false);
+                                    }
+                                }
+
+                                lastCalledFunction = func.name();
+                                lastFunctionArgs = new ArrayList<>(args);
+
+                                profiler.recordFunctionCall(func.name());
+
+                                // Проверить, стала ли функция горячей
+                                if (profiler.isHot(func.name()) && !jitCompiler.isCompiled(func.name())) {
+                                    jitCompiler.compile(
+                                        func.name(),
+                                        bytecode,
+                                        func.startAddress(),
+                                        func.startAddress() + 100
+                                    );
+                                }
+
+                                callFunction(func);
+                            }
+                        } else {
+                            // Мемоизация отключена - просто вызываем
+                            profiler.recordFunctionCall(func.name());
+
+                            // Проверить, стала ли функция горячей
+                            if (profiler.isHot(func.name()) && !jitCompiler.isCompiled(func.name())) {
+                                jitCompiler.compile(
+                                    func.name(),
+                                    bytecode,
+                                    func.startAddress(),
+                                    func.startAddress() + 100
+                                );
+                            }
+
+                            callFunction(func);
+                        }
+                    } else {
+                        // Функции с массивами - БЕЗ мемоизации, но С профилированием и оптимизацией
+                        profiler.recordFunctionCall(func.name());
+
+                        // Проверить, стала ли функция горячей
+                        if (profiler.isHot(func.name()) && !jitCompiler.isCompiled(func.name())) {
+                            jitCompiler.compile(
+                                func.name(),
+                                bytecode,
+                                func.startAddress(),
+                                func.startAddress() + 100
+                            );
+                        }
+
+                        callFunction(func);
                     }
                 } else {
                     callFunction(func);
@@ -224,6 +333,14 @@ public class VirtualMachine {
             }
             case RET_VALUE -> {
                 Object returnValue = operandStack.pop();
+
+                // JIT: Кешируем результат функции
+                if (jitEnabled && lastCalledFunction != null && lastFunctionArgs != null) {
+                    memoCache.put(lastCalledFunction, lastFunctionArgs, returnValue);
+                    lastCalledFunction = null;
+                    lastFunctionArgs = null;
+                }
+
                 returnFromFunction();
                 operandStack.push(returnValue);
             }
@@ -292,6 +409,37 @@ public class VirtualMachine {
         if (heap.size() >= GC_THRESHOLD) {
             runGarbageCollector();
         }
+    }
+
+    /**
+     * Проверить, содержат ли параметры функции массивы
+     * Массивы изменяемы, поэтому мемоизация для них не эффективна
+     */
+    private boolean hasArrayParameters(int paramCount) {
+        if (paramCount == 0) return false;
+
+        int stackSize = operandStack.size();
+        for (int i = stackSize - paramCount; i < stackSize; i++) {
+            Object arg = operandStack.get(i);
+            if (arg instanceof ArrayObject) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Собрать аргументы функции со стека БЕЗ их удаления
+     * Используется для мемоизации
+     */
+    private List<Object> collectFunctionArgs(int paramCount) {
+        List<Object> args = new ArrayList<>(paramCount);
+        // Копируем аргументы со стека (последние N элементов)
+        int stackSize = operandStack.size();
+        for (int i = stackSize - paramCount; i < stackSize; i++) {
+            args.add(operandStack.get(i));
+        }
+        return args;
     }
 
     /**
@@ -483,6 +631,25 @@ public class VirtualMachine {
             throw new VMException("Type error: expected string, got " + value.getClass().getSimpleName());
         }
         return (String) value;
+    }
+
+    /**
+     * Оптимизировать глобальный байткод при запуске с JIT
+     */
+    private void optimizeGlobalCode() {
+        try {
+            // Применяем только безопасные оптимизации (без dead code elimination)
+            List<Instruction> instructions = bytecode.getInstructions();
+            List<Instruction> optimized = jitCompiler.optimizeSafely(instructions);
+
+            // Заменяем оригинальные инструкции на оптимизированные
+            bytecode.replaceInstructions(optimized);
+
+            System.err.println("[JIT] Global code optimized");
+        } catch (Exception e) {
+            // Если оптимизация не удалась, просто игнорируем
+            System.err.println("[JIT] Warning: Global code optimization failed: " + e.getMessage());
+        }
     }
 
     /**

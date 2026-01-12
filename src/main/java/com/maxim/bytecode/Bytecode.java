@@ -111,6 +111,15 @@ public class Bytecode {
     }
 
     /**
+     * Заменить все инструкции оптимизированными
+     * Используется JIT компилятором для оптимизации глобального кода
+     */
+    public void replaceInstructions(List<Instruction> newInstructions) {
+        instructions.clear();
+        instructions.addAll(newInstructions);
+    }
+
+    /**
      * Получить инструкцию по адресу
      */
     public Instruction getInstruction(int address) {

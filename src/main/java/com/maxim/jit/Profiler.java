@@ -34,7 +34,18 @@ public class Profiler {
     }
 
     /**
-     * Записывает выполнение функции
+     * Записывает вызов функции БЕЗ измерения времени
+     */
+    public void recordFunctionCall(String name) {
+        if (!enabled) return;
+        HotSpot hotSpot = hotSpots.get(name);
+        if (hotSpot != null) {
+            hotSpot.recordExecution(0); // Не измеряем время - только счетчик
+        }
+    }
+
+    /**
+     * Записывает выполнение функции С измерением времени
      */
     public void recordFunctionExecution(String name, long executionTime) {
         if (!enabled) return;

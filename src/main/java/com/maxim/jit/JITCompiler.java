@@ -37,14 +37,92 @@ public class JITCompiler {
         List<Instruction> instructions = extractInstructions(bytecode, startAddress, endAddress);
 
         // Применяем оптимизации
-        instructions = optimizeConstantFolding(instructions);
-        instructions = optimizeDeadCode(instructions);
-        instructions = optimizeSimpleLoops(instructions);
+        instructions = applyOptimizations(instructions);
 
         OptimizedCode optimized = new OptimizedCode(functionName, instructions);
         compiledCode.put(functionName, optimized);
 
         return optimized;
+    }
+
+    /**
+     * Оптимизирует произвольный список инструкций
+     * Используется для оптимизации глобального кода
+     */
+    public List<Instruction> optimizeBytecode(List<Instruction> instructions, int startIndex, int endIndex) {
+        if (!enabled) return instructions;
+
+        // Берём подмножество инструкций
+        List<Instruction> subset = new ArrayList<>(instructions.subList(startIndex, Math.min(endIndex, instructions.size())));
+
+        // Применяем все оптимизации
+        return applyOptimizations(subset);
+    }
+
+    /**
+     * Применяет только безопасные оптимизации к глобальному коду
+     * Без dead code elimination, чтобы не сломать переходы
+     */
+    public List<Instruction> optimizeSafely(List<Instruction> instructions) {
+        if (!enabled) return instructions;
+
+        // Применяем только безопасные оптимизации
+        instructions = optimizeConstantFolding(instructions);
+        instructions = optimizePeephole(instructions);
+        instructions = optimizeSimpleLoops(instructions);
+        return instructions;
+    }
+
+    /**
+     * Peephole optimization - удаление избыточных инструкций
+     */
+    private List<Instruction> optimizePeephole(List<Instruction> instructions) {
+        List<Instruction> optimized = new ArrayList<>();
+        int removed = 0;
+
+        for (int i = 0; i < instructions.size(); i++) {
+            Instruction curr = instructions.get(i);
+
+            // Удаляем избыточные LOAD/POP пары
+            if (i + 1 < instructions.size()) {
+                Instruction next = instructions.get(i + 1);
+                if (curr.getOpcode() == Opcode.LOAD && next.getOpcode() == Opcode.POP) {
+                    // Пропускаем обе инструкции
+                    i++;
+                    removed += 2;
+                    continue;
+                }
+
+                // Удаляем STORE N / LOAD N (сразу после сохранения загружаем)
+                // Заменяем на DUP / STORE N
+                if (curr.getOpcode() == Opcode.STORE && next.getOpcode() == Opcode.LOAD &&
+                    curr.getParametersAsInt2() == next.getParametersAsInt2()) {
+                    optimized.add(Instruction.dup());
+                    optimized.add(curr);
+                    i++;
+                    removed++;
+                    continue;
+                }
+            }
+
+            optimized.add(curr);
+        }
+
+        if (removed > 0) {
+            System.err.println("[JIT]   Peephole optimization: " + removed + " instructions removed");
+        }
+
+        return optimized;
+    }
+
+    /**
+     * Применяет все доступные оптимизации к списку инструкций
+     */
+    private List<Instruction> applyOptimizations(List<Instruction> instructions) {
+        instructions = optimizeConstantFolding(instructions);
+        instructions = optimizeDeadCode(instructions);
+        instructions = optimizeSimpleLoops(instructions);
+        return instructions;
     }
 
     /**

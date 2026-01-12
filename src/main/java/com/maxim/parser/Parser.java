@@ -99,6 +99,7 @@ public class Parser {
         registerPrefix(TokenType.LONG_LITERAL, literalParser);
         registerPrefix(TokenType.TRUE, literalParser);
         registerPrefix(TokenType.FALSE, literalParser);
+        registerPrefix(TokenType.NULL, literalParser);
 
         registerPrefix(TokenType.IDENTIFIER, new IdentifierParser());
         registerPrefix(TokenType.LPAREN, new GroupParser());

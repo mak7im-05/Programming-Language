@@ -829,8 +829,36 @@ public class ParserTest {
     void testVoidVariableDeclarationShouldFail() {
         String code = "void x = 5;";
         Parser parser = parserFromSource(code);
-        
+
         assertThrows(Exception.class, parser::parseProgram);
+    }
+
+    @Test
+    void testNullLiteral() {
+        Parser parser = parserFromSource("string s = null;");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("string", var.getType());
+        assertEquals("s", var.getName());
+
+        LiteralNode literal = (LiteralNode) var.getInitializer();
+        assertNull(literal.getValue());
+    }
+
+    @Test
+    void testNullInExpression() {
+        Parser parser = parserFromSource("boolean b = x == null;");
+        ProgramNode program = parser.parseProgram();
+
+        VariableNode var = (VariableNode) program.declaration().getFirst();
+        assertEquals("boolean", var.getType());
+
+        BinaryNode binary = (BinaryNode) var.getInitializer();
+        assertEquals(TokenType.EQUAL, binary.getOperator().tokenType());
+        assertInstanceOf(IdentifierNode.class, binary.getLeft());
+        assertInstanceOf(LiteralNode.class, binary.getRight());
+        assertNull(((LiteralNode) binary.getRight()).getValue());
     }
 
 }

@@ -90,6 +90,10 @@ public class Instruction {
         return new Instruction(Opcode.DUP);
     }
 
+    public static Instruction arraySwap() {
+        return new Instruction(Opcode.ARRAY_SWAP);
+    }
+
     private static byte[] encode2Bytes(int value) {
         byte[] params = new byte[2];
         params[0] = (byte) ((value >> 8) & 0xFF);

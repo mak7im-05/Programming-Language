@@ -57,7 +57,8 @@ public enum Opcode {
     ARRAY_LOAD(38),      // ARRAY_LOAD - загрузить элемент: [array, index] -> [value]
     ARRAY_STORE(39),     // ARRAY_STORE - сохранить элемент: [array, index, value] -> []
     ARRAY_LENGTH(40),    // ARRAY_LENGTH - получить длину: [array] -> [length]
-    NEW_ARRAY_DYN(41);   // NEW_ARRAY_DYN - создать массив динамического размера: [size] -> [array]
+    NEW_ARRAY_DYN(41),   // NEW_ARRAY_DYN - создать массив динамического размера: [size] -> [array]
+    ARRAY_SWAP(42);      // ARRAY_SWAP - поменять местами два элемента: [array, i, j] -> []
 
     public final int code;
 

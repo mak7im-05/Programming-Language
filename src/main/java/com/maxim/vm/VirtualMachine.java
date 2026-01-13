@@ -25,7 +25,7 @@ import java.util.Stack;
  * - JIT Compiler - оптимизация горячего кода
  */
 public class VirtualMachine {
-    private static final int GC_THRESHOLD = 100; // Порог для запуска сборщика мусора
+    private static final int GC_THRESHOLD = 10000; // Порог для запуска сборщика мусора
 
     private final Bytecode bytecode;
     private final Stack<Object> operandStack = new Stack<>();
@@ -57,10 +57,14 @@ public class VirtualMachine {
     }
 
     public VirtualMachine(Bytecode bytecode, boolean enableJIT) {
+        this(bytecode, enableJIT, 3, 10000); // Агрессивные пороги: JIT=3, GC=10000
+    }
+    
+    public VirtualMachine(Bytecode bytecode, boolean enableJIT, int jitThreshold, int gcThreshold) {
         this.bytecode = bytecode;
         this.globalFrame = new CallFrame(0, 256);
         this.jitEnabled = enableJIT;
-        this.profiler = new Profiler(10); // Порог для JIT компиляции: 10 вызовов
+        this.profiler = new Profiler(jitThreshold); // Настраиваемый порог для JIT
         this.jitCompiler = new JITCompiler(profiler);
         this.memoCache = new MemoizationCache(); // Кеш для мемоизации
 
@@ -396,6 +400,18 @@ public class VirtualMachine {
                 }
                 operandStack.push(array.getLength());
             }
+            case ARRAY_SWAP -> {
+                int j = popInt();
+                int i = popInt();
+                Object arrayObj = operandStack.pop();
+                if (!(arrayObj instanceof ArrayObject array)) {
+                    throw new VMException("Type error: expected array, got " + arrayObj.getClass().getSimpleName());
+                }
+                // Оптимизированная swap операция
+                Object temp = array.get(i);
+                array.set(i, array.get(j));
+                array.set(j, temp);
+            }
 
             // === Встроенные функции ===
             case PRINT -> {
@@ -699,5 +715,26 @@ public class VirtualMachine {
     @FunctionalInterface
     private interface ObjectCompareOp {
         boolean compare(Object a, Object b);
+    }
+    
+    /**
+     * Получить общее время JIT-компиляции в наносекундах
+     */
+    public long getJitCompilationTimeNanos() {
+        return jitCompiler.getTotalCompilationTimeNanos();
+    }
+    
+    /**
+     * Получить JIT компилятор (для тестирования и статистики)
+     */
+    public JITCompiler getJitCompiler() {
+        return jitCompiler;
+    }
+    
+    /**
+     * Получить профайлер (для тестирования и статистики)
+     */
+    public Profiler getProfiler() {
+        return profiler;
     }
 }

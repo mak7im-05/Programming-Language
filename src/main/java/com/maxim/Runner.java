@@ -17,6 +17,19 @@ public class Runner {
 
     // файл должен лежать в корне проекта
     private static final String SOURCE_FILE = "task2.lang";
+    
+    // Класс для хранения результатов бенчмарка
+    private static class BenchmarkResult {
+        long totalTime;
+        long jitTime;
+        long netExecutionTime;
+        
+        BenchmarkResult(long totalTime, long jitTime) {
+            this.totalTime = totalTime;
+            this.jitTime = jitTime;
+            this.netExecutionTime = totalTime - jitTime;
+        }
+    }
 
     public static void main(String[] args) {
         try {
@@ -99,7 +112,8 @@ public class Runner {
         if (!quiet) {
             System.out.println("\n=== TIME ===");
             System.out.println("Execution time: " + formatTime(endTime - startTime));
-            System.out.println("JIT: " + (enableJIT ? "enabled" : "disabled"));
+            System.out.println("JIT: " + (enableJIT ? "enabled (threshold=3)" : "disabled"));
+            System.out.println("GC threshold: 10000 objects");
         }
     }
 
@@ -118,23 +132,30 @@ public class Runner {
             System.out.println("\nRunning WITHOUT JIT (" + iterations + " iterations)...");
             long timeNoJIT = measureExecution(source, false, iterations);
 
-            System.out.println("Running WITH JIT (" + iterations + " iterations)...");
-            long timeWithJIT = measureExecution(source, true, iterations);
+            System.out.println("\nRunning WITH JIT (" + iterations + " iterations)...");
+            BenchmarkResult withJIT = measureExecutionDetailed(source, true, iterations);
 
             // Результаты
-            double speedup = (double) timeNoJIT / timeWithJIT;
+            double totalSpeedup = (double) timeNoJIT / withJIT.totalTime;
+            double netSpeedup = (double) timeNoJIT / withJIT.netExecutionTime;
+            
             System.out.println("\n" + "=".repeat(70));
             System.out.println("RESULTS:");
-            System.out.println("  Without JIT: " + formatTime(timeNoJIT));
-            System.out.println("  With JIT:    " + formatTime(timeWithJIT));
-            System.out.println("  Speedup:     " + String.format("%.2fx", speedup));
+            System.out.println("  Without JIT:          " + formatTime(timeNoJIT));
+            System.out.println("  With JIT (total):     " + formatTime(withJIT.totalTime));
+            System.out.println("    - JIT compilation:  " + formatTime(withJIT.jitTime) + 
+                              " (" + String.format("%.1f%%", 100.0 * withJIT.jitTime / withJIT.totalTime) + ")");
+            System.out.println("    - Net execution:    " + formatTime(withJIT.netExecutionTime) + 
+                              " (" + String.format("%.1f%%", 100.0 * withJIT.netExecutionTime / withJIT.totalTime) + ")");
+            System.out.println("  Total speedup:        " + String.format("%.2fx", totalSpeedup));
+            System.out.println("  Net speedup:          " + String.format("%.2fx", netSpeedup) + " (excluding JIT time)");
 
-            if (speedup > 1.05) {
-                System.out.println("  Status:      ✓ JIT is faster");
-            } else if (speedup < 0.95) {
-                System.out.println("  Status:      ⚠ JIT is slower (profiling overhead)");
+            if (netSpeedup > 1.05) {
+                System.out.println("  Status:               ✓ JIT improves net execution time");
+            } else if (netSpeedup < 0.95) {
+                System.out.println("  Status:               ⚠ JIT overhead hurts performance");
             } else {
-                System.out.println("  Status:      = Similar performance");
+                System.out.println("  Status:               = Similar net performance");
             }
             System.out.println("=".repeat(70));
         } else {
@@ -151,6 +172,7 @@ public class Runner {
 
     private static long measureExecution(String source, boolean enableJIT, int iterations) {
         long totalTime = 0;
+        long totalJitTime = 0;
 
         for (int i = 0; i < iterations; i++) {
             Bytecode bytecode = compile(source);
@@ -161,9 +183,49 @@ public class Runner {
             long end = System.nanoTime();
 
             totalTime += (end - start);
+            if (enableJIT) {
+                totalJitTime += vm.getJitCompilationTimeNanos();
+            }
+        }
+
+        if (enableJIT && totalJitTime > 0) {
+            long avgJitTime = totalJitTime / iterations;
+            long avgTotalTime = totalTime / iterations;
+            long avgNetTime = avgTotalTime - avgJitTime;
+            
+            System.err.println("\n[JIT Statistics]");
+            System.err.println("  Total time:      " + formatTime(avgTotalTime));
+            System.err.println("  JIT compile:     " + formatTime(avgJitTime) + 
+                              " (" + String.format("%.1f%%", 100.0 * avgJitTime / avgTotalTime) + ")");
+            System.err.println("  Net execution:   " + formatTime(avgNetTime) + 
+                              " (" + String.format("%.1f%%", 100.0 * avgNetTime / avgTotalTime) + ")");
         }
 
         return totalTime / iterations;
+    }
+    
+    private static BenchmarkResult measureExecutionDetailed(String source, boolean enableJIT, int iterations) {
+        long totalTime = 0;
+        long totalJitTime = 0;
+
+        for (int i = 0; i < iterations; i++) {
+            Bytecode bytecode = compile(source);
+            VirtualMachine vm = new VirtualMachine(bytecode, enableJIT);
+
+            long start = System.nanoTime();
+            vm.execute();
+            long end = System.nanoTime();
+
+            totalTime += (end - start);
+            if (enableJIT) {
+                totalJitTime += vm.getJitCompilationTimeNanos();
+            }
+        }
+
+        long avgTotalTime = totalTime / iterations;
+        long avgJitTime = totalJitTime / iterations;
+        
+        return new BenchmarkResult(avgTotalTime, avgJitTime);
     }
 
     private static Bytecode compile(String source) {

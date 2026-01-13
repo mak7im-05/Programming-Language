@@ -13,7 +13,18 @@ import java.nio.file.Path;
 import java.util.List;
 
 public class Runner {
-  private static final String SOURCE_FILE = "task2.lang";
+
+  private static String SOURCE_FILE = "jit_bench.lang";
+  
+  private static boolean ENABLE_JIT = true;
+  
+  private static boolean BENCHMARK_MODE = true;
+  
+  private static boolean QUIET_MODE = true;
+  
+  private static int BENCHMARK_ITERATIONS = 1;
+  
+  private static int DATA_SIZE = 100000;
 
   private static class BenchmarkResult {
     long totalTime;
@@ -29,39 +40,18 @@ public class Runner {
 
   public static void main(String[] args) {
     try {
-      String filename = SOURCE_FILE;
-      boolean enableJIT = false;
-      boolean benchmark = false;
-      boolean quiet = false;
-      int dataSize = -1;
-      int iterations = 1;
-      for (String arg : args) {
-        if (arg.equals("--jit")) {
-          enableJIT = true;
-        } else if (arg.equals("--benchmark")) {
-          benchmark = true;
-          quiet = true;
-        } else if (arg.equals("--quiet")) {
-          quiet = true;
-        } else if (arg.startsWith("--size=")) {
-          dataSize = Integer.parseInt(arg.substring(7));
-        } else if (arg.startsWith("--iterations=")) {
-          iterations = Integer.parseInt(arg.substring(13));
-        } else if (!arg.startsWith("--")) {
-          filename = arg;
-        }
+      String source = Files.readString(Path.of(SOURCE_FILE));
+      if (DATA_SIZE > 0) {
+        source = source.replace("SIZE_PARAM", String.valueOf(DATA_SIZE));
       }
-      String source = Files.readString(Path.of(filename));
-      if (dataSize > 0) {
-        source = source.replace("SIZE_PARAM", String.valueOf(dataSize));
-      }
-      if (benchmark) {
-        runBenchmark(source, filename, enableJIT, iterations);
+      
+      if (BENCHMARK_MODE) {
+        runBenchmark(source, SOURCE_FILE, ENABLE_JIT, BENCHMARK_ITERATIONS);
       } else {
-        run(source, enableJIT, quiet);
+        run(source, ENABLE_JIT, QUIET_MODE);
       }
     } catch (IOException e) {
-      System.err.println("Cannot read file");
+      System.err.println("Cannot read file: " + SOURCE_FILE);
       e.printStackTrace();
     } catch (Exception e) {
       System.err.println("Error: " + e.getMessage());
@@ -102,8 +92,7 @@ public class Runner {
     }
   }
 
-  public static void runBenchmark(
-      String source, String filename, boolean compareJIT, int iterations) {
+  public static void runBenchmark(String source, String filename, boolean compareJIT, int iterations) {
     System.out.println("=".repeat(70));
     System.out.println("BENCHMARK: " + filename);
     System.out.println("=".repeat(70));
@@ -116,7 +105,6 @@ public class Runner {
       long timeNoJIT = measureExecution(source, false, iterations);
       System.out.println("\nRunning WITH JIT (" + iterations + " iterations)...");
       BenchmarkResult withJIT = measureExecutionDetailed(source, true, iterations);
-      double totalSpeedup = (double) timeNoJIT / withJIT.totalTime;
       double netSpeedup = (double) timeNoJIT / withJIT.netExecutionTime;
       System.out.println("\n" + "=".repeat(70));
       System.out.println("RESULTS:");
@@ -134,25 +122,16 @@ public class Runner {
               + " ("
               + String.format("%.1f%%", 100.0 * withJIT.netExecutionTime / withJIT.totalTime)
               + ")");
-      System.out.println("  Total speedup:        " + String.format("%.2fx", totalSpeedup));
       System.out.println(
-          "  Net speedup:          "
-              + String.format("%.2fx", netSpeedup)
-              + " (excluding JIT time)");
-      if (netSpeedup > 1.05) {
-        System.out.println("  Status:               ✓ JIT improves net execution time");
-      } else if (netSpeedup < 0.95) {
-        System.out.println("  Status:               ⚠ JIT overhead hurts performance");
-      } else {
-        System.out.println("  Status:               = Similar net performance");
-      }
+          "  Speedup:          "
+              + String.format("%.2fx", netSpeedup));
       System.out.println("=".repeat(70));
     } else {
       System.out.println("\nRunning (" + iterations + " iterations)...");
       long time = measureExecution(source, false, iterations);
       System.out.println("\n" + "=".repeat(70));
       System.out.println("RESULTS:");
-      System.out.println("  Execution time: " + formatTime(time));
+      System.out.println("  Execution time:     " + formatTime(time));
       System.out.println("=".repeat(70));
     }
   }

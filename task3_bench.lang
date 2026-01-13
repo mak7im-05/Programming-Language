@@ -1,5 +1,3 @@
-// Использование: java Runner task3_bench.lang --benchmark --jit --size=10000 --iterations=1
-
 int sieveOfEratosthenes(int n) {
     boolean[] isPrime = new boolean[n + 1];
 

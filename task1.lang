@@ -5,5 +5,5 @@ long factorial(long n) {
     return n * factorial(n - 1L);
 }
 
-long result = factorial(20L);
+long result = factorial(21L);
 print(result);

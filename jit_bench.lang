@@ -1,0 +1,31 @@
+int expensiveCalc(int x) {
+    int a = x * 15 + 27;
+    int b = x * 8 - 13;
+    int c = a * b;
+    int d = c % 1000;
+    int e = d + x * 3;
+    int f = e * 2 - x;
+    return f % 10000;
+}
+
+int complexMath(int n) {
+    int result = 0;
+    for (int i = 0; i < 10; i = i + 1) {
+        result = result + n * i;
+    }
+    return result;
+}
+
+int total = 0;
+
+for (int iter = 0; iter < 50000; iter = iter + 1) {
+    int arg = iter % 20;
+    
+    int r1 = expensiveCalc(arg);
+    int r2 = complexMath(arg);
+    int r3 = expensiveCalc(arg);
+    
+    total = total + (r1 + r2 + r3) % 100000;
+}
+
+print(total);

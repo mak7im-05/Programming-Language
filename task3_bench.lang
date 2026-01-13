@@ -1,11 +1,8 @@
-// Sieve of Eratosthenes Benchmark
 // Использование: java Runner task3_bench.lang --benchmark --jit --size=10000 --iterations=1
 
-// Note: Function wrapper allows JIT to compile and optimize
 int sieveOfEratosthenes(int n) {
     boolean[] isPrime = new boolean[n + 1];
 
-    // считаем, что все простые
     for (int i = 0; i <= n; i = i + 1) {
         isPrime[i] = true;
     }
@@ -13,7 +10,6 @@ int sieveOfEratosthenes(int n) {
     isPrime[0] = false;
     isPrime[1] = false;
 
-    // решето Эратосфена
     for (int p = 2; p * p <= n; p = p + 1) {
         if (isPrime[p]) {
             for (int i = p * p; i <= n; i = i + p) {
@@ -22,7 +18,6 @@ int sieveOfEratosthenes(int n) {
         }
     }
 
-    // считаем количество простых
     int count = 0;
     for (int i = 2; i <= n; i = i + 1) {
         if (isPrime[i]) {
@@ -33,7 +28,6 @@ int sieveOfEratosthenes(int n) {
     return count;
 }
 
-// Call function 30 times to trigger JIT (threshold=10) and benefit from optimizations
 int result = 0;
 for (int iter = 0; iter < 30; iter = iter + 1) {
     result = sieveOfEratosthenes(SIZE_PARAM);

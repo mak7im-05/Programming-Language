@@ -1,5 +1,7 @@
 package com.maxim;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.maxim.bytecode.Bytecode;
 import com.maxim.compiler.Compiler;
 import com.maxim.lexer.Lexer;
@@ -7,54 +9,52 @@ import com.maxim.lexer.Token;
 import com.maxim.parser.Parser;
 import com.maxim.parser.ast.ProgramNode;
 import com.maxim.vm.VirtualMachine;
-import org.junit.jupiter.api.Test;
-
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 /**
- * End-to-end тесты выполнения алгоритмов на виртуальной машине.
- * Кросс-платформенные (Windows / macOS / Linux).
+ * End-to-end тесты выполнения алгоритмов на виртуальной машине. Кросс-платформенные (Windows /
+ * macOS / Linux).
  */
 public class AlgorithmExecutionTest {
 
-    private String execute(String source) {
-        Lexer lexer = new Lexer(source);
-        List<Token> tokens = lexer.getTokens();
-        Parser parser = new Parser(tokens);
-        ProgramNode program = parser.parseProgram();
-        Compiler compiler = new Compiler();
-        Bytecode bytecode = compiler.compile(program);
+  private String execute(String source) {
+    Lexer lexer = new Lexer(source);
+    List<Token> tokens = lexer.getTokens();
+    Parser parser = new Parser(tokens);
+    ProgramNode program = parser.parseProgram();
+    Compiler compiler = new Compiler();
+    Bytecode bytecode = compiler.compile(program);
 
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        PrintStream oldOut = System.out;
-        try {
-            System.setOut(new PrintStream(baos));
-            VirtualMachine vm = new VirtualMachine(bytecode);
-            vm.execute();
-            return baos.toString();
-        } finally {
-            System.setOut(oldOut);
-        }
+    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    PrintStream oldOut = System.out;
+    try {
+      System.setOut(new PrintStream(baos));
+      VirtualMachine vm = new VirtualMachine(bytecode);
+      vm.execute();
+      return baos.toString();
+    } finally {
+      System.setOut(oldOut);
     }
+  }
 
-    /** Универсальное сравнение вывода (независимо от ОС) */
-    private void assertOutputEquals(String expected, String actual) {
-        String[] expectedLines = expected.trim().split("\\R");
-        String[] actualLines = actual.trim().split("\\R");
-        assertArrayEquals(expectedLines, actualLines);
-    }
+  /** Универсальное сравнение вывода (независимо от ОС) */
+  private void assertOutputEquals(String expected, String actual) {
+    String[] expectedLines = expected.trim().split("\\R");
+    String[] actualLines = actual.trim().split("\\R");
+    assertArrayEquals(expectedLines, actualLines);
+  }
 
-    /* ===================== ФАКТОРИАЛ ===================== */
+  /* ===================== ФАКТОРИАЛ ===================== */
 
-    @Test
-    void testFactorial5() {
-        assertOutputEquals(
-                "120",
-                execute("""
+  @Test
+  void testFactorial5() {
+    assertOutputEquals(
+        "120",
+        execute(
+            """
                     int factorial(int n) {
                         if (n <= 1) {
                             return 1;
@@ -63,15 +63,15 @@ public class AlgorithmExecutionTest {
                     }
 
                     print(factorial(5));
-                    """)
-        );
-    }
+                    """));
+  }
 
-    @Test
-    void testFactorial0() {
-        assertOutputEquals(
-                "1",
-                execute("""
+  @Test
+  void testFactorial0() {
+    assertOutputEquals(
+        "1",
+        execute(
+            """
                     int factorial(int n) {
                         if (n <= 1) {
                             return 1;
@@ -80,15 +80,15 @@ public class AlgorithmExecutionTest {
                     }
 
                     print(factorial(0));
-                    """)
-        );
-    }
+                    """));
+  }
 
-    @Test
-    void testFactorial10() {
-        assertOutputEquals(
-                "3628800",
-                execute("""
+  @Test
+  void testFactorial10() {
+    assertOutputEquals(
+        "3628800",
+        execute(
+            """
                     int factorial(int n) {
                         if (n <= 1) {
                             return 1;
@@ -97,17 +97,17 @@ public class AlgorithmExecutionTest {
                     }
 
                     print(factorial(10));
-                    """)
-        );
-    }
+                    """));
+  }
 
-    /* ===================== ФИБОНАЧЧИ ===================== */
+  /* ===================== ФИБОНАЧЧИ ===================== */
 
-    @Test
-    void testFibonacciRecursive() {
-        assertOutputEquals(
-                "55",
-                execute("""
+  @Test
+  void testFibonacciRecursive() {
+    assertOutputEquals(
+        "55",
+        execute(
+            """
                     int fib(int n) {
                         if (n <= 1) {
                             return n;
@@ -116,15 +116,15 @@ public class AlgorithmExecutionTest {
                     }
 
                     print(fib(10));
-                    """)
-        );
-    }
+                    """));
+  }
 
-    @Test
-    void testFibonacciIterative() {
-        assertOutputEquals(
-                "55",
-                execute("""
+  @Test
+  void testFibonacciIterative() {
+    assertOutputEquals(
+        "55",
+        execute(
+            """
                     int fibIterative(int n) {
                         if (n <= 1) {
                             return n;
@@ -140,17 +140,17 @@ public class AlgorithmExecutionTest {
                     }
 
                     print(fibIterative(10));
-                    """)
-        );
-    }
+                    """));
+  }
 
-    /* ===================== НОД ===================== */
+  /* ===================== НОД ===================== */
 
-    @Test
-    void testGCD() {
-        assertOutputEquals(
-                "6",
-                execute("""
+  @Test
+  void testGCD() {
+    assertOutputEquals(
+        "6",
+        execute(
+            """
                     int gcd(int a, int b) {
                         while (b != 0) {
                             int temp = b;
@@ -161,30 +161,30 @@ public class AlgorithmExecutionTest {
                     }
 
                     print(gcd(48, 18));
-                    """)
-        );
-    }
+                    """));
+  }
 
-    /* ===================== МАССИВЫ ===================== */
+  /* ===================== МАССИВЫ ===================== */
 
-    @Test
-    void testArrayBasic() {
-        assertOutputEquals(
-                "10\n20\n30",
-                execute("""
+  @Test
+  void testArrayBasic() {
+    assertOutputEquals(
+        "10\n20\n30",
+        execute(
+            """
                     int[] arr = [10, 20, 30];
                     print(arr[0]);
                     print(arr[1]);
                     print(arr[2]);
-                    """)
-        );
-    }
+                    """));
+  }
 
-    @Test
-    void testBubbleSort() {
-        assertOutputEquals(
-                "11\n12\n22\n25\n34\n64\n90",
-                execute("""
+  @Test
+  void testBubbleSort() {
+    assertOutputEquals(
+        "11\n12\n22\n25\n34\n64\n90",
+        execute(
+            """
                     int[] arr = [64, 34, 25, 12, 22, 11, 90];
                     int n = arr.length;
 
@@ -201,17 +201,17 @@ public class AlgorithmExecutionTest {
                     for (int i = 0; i < n; i = i + 1) {
                         print(arr[i]);
                     }
-                    """)
-        );
-    }
+                    """));
+  }
 
-    /* ===================== QUICK SORT ===================== */
+  /* ===================== QUICK SORT ===================== */
 
-    @Test
-    void testQuickSort() {
-        assertOutputEquals(
-                "1\n5\n7\n8\n9\n10",
-                execute("""
+  @Test
+  void testQuickSort() {
+    assertOutputEquals(
+        "1\n5\n7\n8\n9\n10",
+        execute(
+            """
                     int quickSort(int[] arr, int low, int high) {
                         if (low < high) {
                             int p = partition(arr, low, high);
@@ -247,17 +247,17 @@ public class AlgorithmExecutionTest {
                     for (int i = 0; i < arr.length; i = i + 1) {
                         print(arr[i]);
                     }
-                    """)
-        );
-    }
+                    """));
+  }
 
-    /* ===================== РЕШЕТО ЭРАТОСФЕНА ===================== */
+  /* ===================== РЕШЕТО ЭРАТОСФЕНА ===================== */
 
-    @Test
-    void testSieveOfEratosthenes() {
-        assertOutputEquals(
-                "2\n3\n5\n7\n11\n13\n17\n19\n23\n29",
-                execute("""
+  @Test
+  void testSieveOfEratosthenes() {
+    assertOutputEquals(
+        "2\n3\n5\n7\n11\n13\n17\n19\n23\n29",
+        execute(
+            """
                     int n = 30;
                     boolean[] isPrime = new boolean[n + 1];
 
@@ -281,7 +281,6 @@ public class AlgorithmExecutionTest {
                             print(i);
                         }
                     }
-                    """)
-        );
-    }
+                    """));
+  }
 }

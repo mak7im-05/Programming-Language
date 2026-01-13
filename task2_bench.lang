@@ -1,4 +1,3 @@
-// QuickSort Benchmark
 // Использование: java Runner task2_bench.lang --benchmark --jit --size=10000 --iterations=5
 
 int partition(int[] arr, int low, int high) {
@@ -30,7 +29,6 @@ int quickSort(int[] arr, int low, int high) {
     return 0;
 }
 
-// Генерация случайного массива (простой псевдослучайный генератор)
 int random(int seed, int max) {
     return (seed * 1103515245 + 12345) % max;
 }
@@ -38,12 +36,10 @@ int random(int seed, int max) {
 int size = SIZE_PARAM;
 int[] arr = new int[size];
 
-// Заполняем массив псевдослучайными числами
 int seed = 42;
 for (int i = 0; i < size; i = i + 1) {
     seed = random(seed, 1000000);
     arr[i] = seed;
 }
 
-// Сортируем
 quickSort(arr, 0, arr.length - 1);

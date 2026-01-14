@@ -1,0 +1,43 @@
+int partition(int[] arr, int low, int high) {
+    int pivot = arr[high];
+    int i = low - 1;
+
+    for (int j = low; j < high; j = j + 1) {
+        if (arr[j] <= pivot) {
+            i = i + 1;
+            int temp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = temp;
+        }
+    }
+
+    int temp = arr[i + 1];
+    arr[i + 1] = arr[high];
+    arr[high] = temp;
+
+    return i + 1;
+}
+
+int quickSort(int[] arr, int low, int high) {
+    if (low < high) {
+        int pi = partition(arr, low, high);
+        quickSort(arr, low, pi - 1);
+        quickSort(arr, pi + 1, high);
+    }
+    return 0;
+}
+
+int random(int seed, int max) {
+    return (seed * 1103515245 + 12345) % max;
+}
+
+int size = SIZE_PARAM;
+int[] arr = new int[size];
+
+int seed = 42;
+for (int i = 0; i < size; i = i + 1) {
+    seed = random(seed, 1000000);
+    arr[i] = seed;
+}
+
+quickSort(arr, 0, arr.length - 1);
